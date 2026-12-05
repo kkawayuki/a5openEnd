@@ -1,0 +1,19 @@
+<!--
+  Explanation page for the power level. The "How it's calculated" lines describe what
+  computePowerLevel() in utils/deck-stats.ts currently does: update them if you change the code.
+  Replace each [placeholder] with your own reasoning.
+-->
+<article class="panel">
+  <h1>How the power level works</h1>
+  <h3>Considerations</h3>
+  <p>The primary difficulty that comes from creating an application like this is the fact that strong synergy and combo potential are, and will always be, the most important factors (aside from play accuracy) in a deck's success. </p>
+  <p>The interesting thing about EDH specifically is that the above ideas only hold true for decks designed and optimized to win. The idea with an app like this is to give an interesting general idea for a more casual format that often functions akin to a rude-goldberg machine in which the primary objective is often to "do the thing" rather than outright win.</p>
+  <p>In differentiation of the classic EDH unfocused "fun/do the thing" piles from real focused winconditions, the most important fields able to be parsed and automatically used in calculation of a deck's strengths are:</p>
+  <ul>
+    <li>Deck total cmc + average cmc of nonland</li>
+    <li>Otags: tutor/fastmana</li>
+  </ul>
+  <p>Factors such as total deck price, commander popularity, and gamechanger count are also considerations in calculation, but are less of a consideration due to their relative ambiguity in terms of correlation to powerlevel.</p>
+  <p>Additionally, cards that cheat cmc/commanders that intentionally want to jam high cmc cards to cheat out are difficult to handle properly. (Think yuriko decks)</p>
+  <p>Building an application that even attempts to fairly evaluate EDH decks is inherently impossible to do perfectly given a deck's powerlevel almost transcends measurable fields, so this app should be treated as more of a funny check against your preconceived assessment of a specific deck's powerlevel than a failsafe way to ensure balance in a pod.</p>
+</article>

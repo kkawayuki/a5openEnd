@@ -1,0 +1,10 @@
+.bar { height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); }
+.factors { list-style: none; padding: 0; margin: 16px 0 0; }
+.factors li { display: flex; justify-content: space-between; padding: 4px 0; }
+.factors small { color: var(--muted); }
+.pending { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* fill the grid cell so this panel matches the height of the panels beside it */
+:host { display: block; }
+:host > .panel { height: 100%; }

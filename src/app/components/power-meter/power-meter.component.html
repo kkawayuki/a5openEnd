@@ -1,0 +1,19 @@
+<div class="panel">
+  <h2>
+    Power level: {{ powerLevel.score | number: '1.1-1' }} / 10
+    @if (pending) { <span class="spinner" role="status" aria-label="Updating"></span> }
+  </h2>
+  <div class="bar"><div class="fill" [style.width]="fillPercent"></div></div>
+  @if (pending) {
+    <p class="pending">Still loading tutors and fast mana, so this score will go up shortly…</p>
+  }
+
+  <ul class="factors">
+    @for (factor of powerLevel.factors; track factor.label) {
+      <li>
+        <span>{{ factor.label }} <small>({{ factor.weight | percent }} weight)</small></span>
+        <span>{{ factor.value | percent }}</span>
+      </li>
+    }
+  </ul>
+</div>

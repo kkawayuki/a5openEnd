@@ -1,0 +1,6 @@
+section { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+textarea { font-family: monospace; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* plain link next to the Import button */
+.secondary-link { align-self: center; }

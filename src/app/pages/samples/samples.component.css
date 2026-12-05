@@ -1,0 +1,7 @@
+.decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; margin-top: 16px; }
+.deck { display: flex; flex-direction: column; gap: 12px; }
+.commanders { display: flex; gap: 8px; }
+/* Magic cards are 488x680; aspect-ratio keeps the space reserved before the image loads */
+.commanders img { flex: 1; min-width: 0; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; background: var(--border); }
+h2 { margin: 0; }
+button { align-self: flex-start; }

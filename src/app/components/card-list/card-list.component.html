@@ -1,0 +1,28 @@
+<div class="panel">
+  <h2>Cards</h2>
+  <table>
+    <thead>
+      <tr><th>Qty</th><th>Name</th><th>Type</th><th>MV</th><th>Price</th></tr>
+    </thead>
+    <tbody>
+      @for (entry of sorted; track entry.name) {
+        <tr>
+          <td>{{ entry.quantity }}</td>
+          <td>
+            @if (entry.card) {
+              <a [href]="entry.card.scryfall_uri" target="_blank">{{ entry.card.name }}</a>
+              @if (entry.card.game_changer) { <span class="tag">GC</span> }
+              @if (entry.isFastMana) { <span class="tag">Fast mana</span> }
+              @if (entry.isTutor) { <span class="tag">Tutor</span> }
+            } @else {
+              {{ entry.name }} <span class="tag missing">not found</span>
+            }
+          </td>
+          <td>{{ entry.card?.type_line }}</td>
+          <td>{{ entry.card?.cmc }}</td>
+          <td>{{ price(entry) | currency }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

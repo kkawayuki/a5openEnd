@@ -1,0 +1,12 @@
+<div class="panel">
+  <h2>Mana curve</h2>
+  <div class="chart">
+    @for (count of curve; track $index) {
+      <div class="column">
+        <span class="count">{{ count }}</span>
+        <div class="bar" [style.height.%]="(count / max) * 100"></div>
+        <span class="mv">{{ bucketLabel($index) }}</span>
+      </div>
+    }
+  </div>
+</div>

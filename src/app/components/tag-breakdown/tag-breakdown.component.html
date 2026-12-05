@@ -1,0 +1,20 @@
+<div class="panel">
+  <h2>Card roles <span class="muted small">(from Scryfall oracle tags)</span></h2>
+
+  @if (loading) {
+    <p class="muted"><span class="spinner" role="status" aria-hidden="true"></span> Loading from Scryfall…</p>
+  } @else if (failed) {
+    <p class="error">Couldn't load tags from Scryfall.</p>
+  } @else {
+    @for (row of summary; track row.flag) {
+      <!-- <details> is a built-in HTML expand/collapse, no code needed -->
+      <details>
+        <summary>
+          <span>{{ row.label }}</span>
+          <span class="count">{{ row.count }}</span>
+        </summary>
+        <p class="cards">{{ row.cards.length ? row.cards.join(', ') : 'None' }}</p>
+      </details>
+    }
+  }
+</div>

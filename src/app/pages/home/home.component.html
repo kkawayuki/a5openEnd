@@ -1,0 +1,23 @@
+<section class="panel">
+  <h1>Import a Commander deck</h1>
+  <p class="muted">
+    In Moxfield: <strong>More → Export → Copy plain text</strong>, then paste below.
+    One card per line, like <code>1 Sol Ring</code>.
+  </p>
+
+  <label for="decklist">Decklist</label>
+  <textarea id="decklist" rows="16" [(ngModel)]="decklistText"
+            placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;1 Command Tower&#10;..."></textarea>
+
+  <div class="actions">
+    <button (click)="importDeck()" [disabled]="loading || !decklistText.trim()">
+      {{ loading ? 'Looking up cards…' : 'Import deck' }}
+    </button>
+    <!-- saved test decks live on their own page now -->
+    <a class="secondary-link" routerLink="/samples">Or try a sample deck</a>
+  </div>
+
+  @if (error) {
+    <p class="error">{{ error }}</p>
+  }
+</section>

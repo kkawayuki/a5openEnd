@@ -1,0 +1,9 @@
+.small { font-size: 13px; font-weight: normal; }
+details { border-bottom: 1px solid var(--border); }
+summary { display: flex; justify-content: space-between; padding: 6px 0; cursor: pointer; }
+.count { font-weight: 700; }
+.cards { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+
+/* fill the grid cell so this panel matches the height of the panels beside it */
+:host { display: block; }
+:host > .panel { height: 100%; }

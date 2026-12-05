@@ -1,0 +1,13 @@
+<div class="panel tile">
+  <span class="label">{{ label }}</span>
+  <span class="value">
+    @if (loading) {
+      <span class="spinner" role="status" aria-label="Loading"></span>
+    } @else {
+      {{ value }}
+    }
+  </span>
+  @if (hint) {
+    <span class="hint">{{ hint }}</span>
+  }
+</div>

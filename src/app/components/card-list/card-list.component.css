@@ -1,0 +1,5 @@
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; }
+.tag { margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--accent); color: var(--bg); }
+.tag.missing { background: var(--danger); }

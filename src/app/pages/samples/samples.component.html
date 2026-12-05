@@ -1,0 +1,23 @@
+<h1>Sample decks</h1>
+<p class="muted">Saved decks for testing. Loading one imports it and opens the deck page.</p>
+
+@if (error) {
+  <p class="error">{{ error }}</p>
+}
+
+<div class="decks">
+  @for (deck of decks; track deck.id) {
+    <article class="panel deck">
+      <!-- one card image per commander; partner decks show both side by side -->
+      <div class="commanders">
+        @for (commander of deck.commanders; track commander.name) {
+          <img [src]="commander.imageUrl" [alt]="commander.name" loading="lazy" />
+        }
+      </div>
+      <h2>{{ deck.name }}</h2>
+      <button (click)="loadDeck(deck)" [disabled]="loadingId !== null">
+        {{ loadingId === deck.id ? 'Looking up cards…' : 'Load deck' }}
+      </button>
+    </article>
+  }
+</div>

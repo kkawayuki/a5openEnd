@@ -1,0 +1,12 @@
+<nav class="navbar">
+  <a class="brand" routerLink="/">EDH Deck Insights</a>
+  <div class="links">
+    <!-- routerLinkActive adds the "active" class when that route is showing -->
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Import</a>
+    <a routerLink="/samples" routerLinkActive="active">Samples</a>
+    <a routerLink="/deck" routerLinkActive="active">Deck</a>
+    <!-- circled "?" icon: the aria-label/title give it a name for screen readers and on hover -->
+    <a class="help" routerLink="/about" routerLinkActive="active"
+       aria-label="How the power level works" title="How the power level works">?</a>
+  </div>
+</nav>

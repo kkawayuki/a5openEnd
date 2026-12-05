@@ -1,0 +1,5 @@
+:host { display: flex; flex-direction: column; gap: 16px; }
+header h1 { margin-bottom: 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.empty { text-align: center; }

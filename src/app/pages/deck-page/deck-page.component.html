@@ -1,0 +1,44 @@
+@if (deckService.deck(); as deck) {
+  @if (deckService.stats(); as stats) {
+    <header>
+      <h1>
+        @for (commander of deck.commanders; track commander.name; let last = $last) {
+          {{ commander.card?.name ?? commander.name }}@if (!last) { + }
+        } @empty {
+          Unknown commander
+        }
+      </h1>
+      <p class="muted">Color identity: {{ stats.colorIdentity.join('') || 'Colorless' }}</p>
+    </header>
+
+    @if (deck.notFound.length) {
+      <p class="error">Scryfall couldn't find: {{ deck.notFound.join(', ') }}</p>
+    }
+
+    <div class="grid">
+      <app-stat-tile label="Total price" [value]="(stats.totalPrice | currency) ?? ''" />
+      <app-stat-tile label="Total mana value" [value]="stats.totalManaValue"
+                     [hint]="'avg ' + (stats.averageManaValue | number: '1.2-2') + ', non-land cards'" />
+      <app-stat-tile label="Tutors" [value]="stats.tutorCount" [loading]="deckService.flagsLoading()" />
+      <app-stat-tile label="Fast mana" [value]="stats.fastManaCount" [loading]="deckService.flagsLoading()" />
+      <app-stat-tile label="Commander EDHREC rank" [value]="stats.commanderRank ? '#' + stats.commanderRank : '—'" />
+      <!-- game changers only decide the bracket; they don't affect the power level -->
+      <app-stat-tile label="Game changers" [value]="stats.gameChangers.length"
+                     [hint]="stats.minimumBracket.label + (stats.gameChangers.length ? ': ' + stats.gameChangers.join(', ') : '')" />
+    </div>
+
+    <div class="two-col">
+      <app-power-meter [powerLevel]="stats.powerLevel" [pending]="deckService.flagsLoading()" />
+      <app-mana-curve [curve]="stats.manaCurve" />
+      <app-tag-breakdown [summary]="deckService.flagSummary()" [loading]="deckService.flagsLoading()"
+                         [failed]="deckService.flagsFailed()" />
+    </div>
+
+    <app-card-list [entries]="deck.cards" />
+  }
+} @else {
+  <section class="panel empty">
+    <p>No deck imported yet.</p>
+    <a routerLink="/">Import a deck</a>
+  </section>
+}
