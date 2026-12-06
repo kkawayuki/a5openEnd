@@ -47,6 +47,8 @@ export interface DeckStats {
   tutorCount: number;
   fastManaCount: number;
   minimumBracket: Bracket;     // from game changer count; not part of the power level
+  totalSalt: number;           // EDHREC salt scores summed over the deck
+  saltyCards: string[];        // "Rhystic Study (2.82)", saltiest first
   powerLevel: PowerLevel;
 }
 

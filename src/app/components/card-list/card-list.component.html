@@ -1,11 +1,26 @@
 <div class="panel">
-  <h2>Cards</h2>
+  <h2>Key cards <span class="muted small">(tutors, fast mana and game changers)</span></h2>
+  @if (keyCards.length) {
+    <ng-container *ngTemplateOutlet="cardTable; context: { $implicit: keyCards }" />
+  } @else {
+    <p class="muted">No tutors, fast mana or game changers in this deck.</p>
+  }
+
+  <!-- <details> without the "open" attribute starts collapsed -->
+  <details class="other">
+    <summary>Other cards ({{ otherCards.length }})</summary>
+    <ng-container *ngTemplateOutlet="cardTable; context: { $implicit: otherCards }" />
+  </details>
+</div>
+
+<!-- one table layout reused for both lists; "let-rows" receives the list passed in above -->
+<ng-template #cardTable let-rows>
   <table>
     <thead>
       <tr><th>Qty</th><th>Name</th><th>Type</th><th>MV</th><th>Price</th></tr>
     </thead>
     <tbody>
-      @for (entry of sorted; track entry.name) {
+      @for (entry of rows; track entry.name) {
         <tr>
           <td>{{ entry.quantity }}</td>
           <td>
@@ -25,4 +40,4 @@
       }
     </tbody>
   </table>
-</div>
+</ng-template>

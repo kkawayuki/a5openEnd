@@ -5,15 +5,18 @@
 // which has no rate limit, so the page doesn't need any API calls to show them.
 
 export interface SampleDeck {
-  id: string;              // used to track the deck in lists
+  id: string;              // used to track the deck in lists (MongoDB id for saved decks)
   name: string;
   commanders: { name: string; imageUrl: string }[];
   decklist: string;
+  notes?: string;
+  builtIn?: boolean;       // true = hard-coded below and can't be removed
 }
 
 export const SAMPLE_DECKS: SampleDeck[] = [
   {
     id: 'rograkh-ardenn',
+    builtIn: true,
     name: 'Rograkh/Ardenn Budget Boros B4',
     commanders: [
       { name: 'Rograkh, Son of Rohgahh',
@@ -110,6 +113,7 @@ Deck
   },
   {
     id: 'kraum-tymna',
+    builtIn: true,
     name: 'Kraum/Tymna B5',
     commanders: [
       { name: "Kraum, Ludevic's Opus",

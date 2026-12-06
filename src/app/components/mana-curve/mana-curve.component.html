@@ -9,4 +9,17 @@
       </div>
     }
   </div>
+
+  <!-- totals for non-land cards (the same cards the chart counts) -->
+  <dl class="totals">
+    <div>
+      <dt>Total mana value</dt>
+      <dd>{{ totalManaValue }}</dd>
+    </div>
+    <div>
+      <dt>Average</dt>
+      <dd>{{ averageManaValue | number: '1.2-2' }}</dd>
+    </div>
+  </dl>
+  <p class="note">Non-land cards only.</p>
 </div>

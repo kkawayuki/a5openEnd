@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, concat, delay, map, of, throwError, toArray } from 'rxjs';
+import { Observable, catchError, concat, delay, map, of, switchMap, throwError, toArray } from 'rxjs';
 import { ScryfallCard } from '../models/card.model';
 import { lowestPrice } from '../utils/deck-stats';
 
@@ -20,6 +20,8 @@ interface SearchResponse {
 export class ScryfallService {
   private readonly collectionUrl = 'https://api.scryfall.com/cards/collection';
   private readonly searchUrl = 'https://api.scryfall.com/cards/search';
+  private readonly namedUrl = 'https://api.scryfall.com/cards/named';
+  private readonly maxNameRetries = 10;      // most alternate-name lookups per deck (one request each)
   private readonly collectionBatchSize = 75; // Scryfall's max identifiers per /cards/collection request
   private readonly searchBatchSize = 20;     // search queries are cut off around 1000 characters
   private readonly maxQueryLength = 990;     // stay just under that cutoff
@@ -33,8 +35,16 @@ export class ScryfallService {
   /**
    * Looks up many cards by name. A 100-card deck becomes 2 requests, sent one after another
    * to respect Scryfall's rate limit.
+   *
+   * Names the bulk lookup doesn't know are retried one by one with /cards/named, which also understands
+   * alternate names, e.g. "Helm's Deep" (a Lord of the Rings printing of Shinka, the Bloodsoaked Keep).
+   * `aliases` maps each such typed name (lowercase) to the card it turned out to be.
    */
-  getCardsByName(names: string[]): Observable<{ found: ScryfallCard[]; notFound: string[] }> {
+  getCardsByName(names: string[]): Observable<{
+    found: ScryfallCard[];
+    notFound: string[];
+    aliases: Map<string, ScryfallCard>;
+  }> {
     const requests = chunk(names, this.collectionBatchSize).map(batch =>
       this.http.post<CollectionResponse>(this.collectionUrl, {
         identifiers: batch.map(name => ({ name })),
@@ -45,7 +55,33 @@ export class ScryfallService {
       map(responses => ({
         found: responses.flatMap(r => r.data),
         notFound: responses.flatMap(r => r.not_found.map(nf => nf.name)),
-      }))
+      })),
+      switchMap(({ found, notFound }) => {
+        if (notFound.length === 0) return of({ found, notFound, aliases: new Map<string, ScryfallCard>() });
+
+        // retry each unknown name (capped, so a pasted typo-filled list can't trigger dozens of requests)
+        const retries = notFound.slice(0, this.maxNameRetries).map(name =>
+          this.http.get<ScryfallCard>(this.namedUrl, { params: { exact: name } }).pipe(
+            map(card => ({ name, card: card as ScryfallCard | null })),
+            // 404 = really not a card; any other failure also just leaves it "not found"
+            catchError(() => of({ name, card: null }))
+          )
+        );
+
+        return this.inSequence(retries).pipe(
+          map(results => {
+            const aliases = new Map<string, ScryfallCard>();
+            for (const { name, card } of results) {
+              if (card) aliases.set(name.toLowerCase(), card);
+            }
+            return {
+              found: [...found, ...aliases.values()],
+              notFound: notFound.filter(name => !aliases.has(name.toLowerCase())),
+              aliases,
+            };
+          })
+        );
+      })
     );
   }
 

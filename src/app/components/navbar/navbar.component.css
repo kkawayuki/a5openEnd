@@ -1,27 +1,38 @@
 .navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-bar);
+  position: relative; /* keeps the shadow drawn above the page content */
+  z-index: 1;
 }
-.brand { font-weight: 700; color: var(--text); }
-.links { display: flex; gap: 16px; }
-.links a { color: var(--muted); }
-.links a.active { color: var(--accent); }
 
-/* "?" in a circle */
-.links { align-items: center; }
-.links a.help {
-  display: inline-flex;
+/* same width and side padding as <main> (app.component.css), so the bar's left and right edges
+   line up with the page content */
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+  height: 52px;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
+  gap: 32px;
+}
+
+.brand { font-weight: 700; font-size: 18px; color: var(--text); white-space: nowrap; }
+.brand:hover { text-decoration: none; }
+
+/* margin-left: auto pushes the links (and the "?" after them) to the right edge */
+.links { display: flex; align-items: center; gap: 24px; margin-left: auto; }
+.links a { color: var(--muted); }
+.links a:hover { color: var(--text); text-decoration: none; }
+.links a.active { color: var(--accent); font-weight: 600; }
+
+/* the "?" circle (styled in styles.css): gold while on the About page */
+.help-circle.active { color: var(--accent); }
+
+/* narrow screens: tighter spacing so everything still fits on one line */
+@media (max-width: 560px) {
+  .nav-inner { gap: 16px; }
+  .links { gap: 14px; }
+  .brand { font-size: 16px; }
 }

@@ -1,10 +1,14 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Observable, Subscription, map, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, map, of, switchMap, tap } from 'rxjs';
 import { CardFlag, Deck, DeckEntry, FlagSummary, ScryfallCard } from '../models/card.model';
 import { CARD_FLAGS } from '../utils/card-flags';
 import { ScryfallService } from './scryfall.service';
+import { SavedDecksService } from './saved-decks.service';
+import { SampleDeck } from '../data/sample-decks';
 import { parseDecklist } from '../utils/decklist-parser';
 import { computeStats } from '../utils/deck-stats';
+import { deckFingerprint } from '../utils/deck-fingerprint';
+import { readCachedDeck, removeCachedDeck, writeCachedDeck } from '../utils/deck-cache';
 
 /**
  * Holds the currently imported deck so every page can read it.
@@ -15,6 +19,8 @@ import { computeStats } from '../utils/deck-stats';
 })
 export class DeckService {
   readonly deck = signal<Deck | null>(null);
+  readonly decklistText = signal(''); // the text the current deck was imported from (used when saving)
+  readonly cachedAt = signal<Date | null>(null); // when the card data was fetched, if it came from the cache
   readonly stats = computed(() => {
     const deck = this.deck();
     return deck ? computeStats(deck) : null;
@@ -42,13 +48,38 @@ export class DeckService {
     });
   });
 
-  constructor(private scryfall: ScryfallService) { }
+  /**
+   * Id of the sample deck the current deck came from (built-in or saved), or null for a pasted deck.
+   * When set, the final power level is sent to the server once tutors/fast mana finish loading, so the
+   * Sample decks page always shows the score from the latest formula.
+   */
+  readonly sampleId = signal<string | null>(null);
+  /** Name and notes of the sample the current deck was loaded from (pre-fills the save form). */
+  readonly sampleDetails = signal<{ name: string; notes: string; builtIn: boolean } | null>(null);
+
+  constructor(private scryfall: ScryfallService, private savedDecks: SavedDecksService) { }
+
+  /** Marks the current deck as a sample; reports its score now if the flags have already loaded. */
+  linkToSample(id: string) {
+    this.sampleId.set(id);
+    if (!this.flagsLoading() && !this.flagsFailed()) this.reportPowerLevel();
+  }
+
+  /** Sends the current (complete) power level and color identity for the linked sample deck. Failures are ignored. */
+  private reportPowerLevel() {
+    const id = this.sampleId();
+    const stats = this.stats();
+    if (id && stats) {
+      this.savedDecks.setDeckStats(id, { powerLevel: stats.powerLevel.score, colorIdentity: stats.colorIdentity })
+        .subscribe({ error: () => { } });
+    }
+  }
 
   /**
    * Looks up the role flags for the current deck in the background (cancels any lookup still running),
    * then sets isFastMana / isTutor to true or false on every entry.
    */
-  private loadFlags(deck: Deck) {
+  private loadFlags(deck: Deck, fingerprint: string) {
     this.flagSubscription?.unsubscribe();
     this.flagsFailed.set(false);
     this.flagsLoading.set(true);
@@ -66,8 +97,11 @@ export class DeckService {
           });
           return { ...entry, ...flags };
         };
-        this.deck.set({ ...deck, commanders: deck.commanders.map(withFlags), cards: deck.cards.map(withFlags) });
+        const complete = { ...deck, commanders: deck.commanders.map(withFlags), cards: deck.cards.map(withFlags) };
+        this.deck.set(complete);
         this.flagsLoading.set(false);
+        writeCachedDeck(fingerprint, complete); // only complete decks get cached
+        this.reportPowerLevel(); // the score is final now (only matters for sample decks)
       },
       error: () => {
         this.flagsFailed.set(true);
@@ -79,21 +113,42 @@ export class DeckService {
   /**
    * Parses pasted text, looks every card up on Scryfall, and stores the result.
    * Commanders come from the text's "Commander" section, if it has one.
+   * Pass the sample deck when loading one, so its stored power level gets refreshed and the
+   * save form starts with its name and notes.
+   *
+   * If the same deck was fully loaded in the last 24 hours, the cached copy is used and no Scryfall
+   * requests are made. `refresh: true` skips the cache and fetches fresh data.
    */
-  importDecklist(text: string): Observable<Deck> {
+  importDecklist(text: string, sample: SampleDeck | null = null, refresh = false): Observable<Deck> {
+    const fingerprint = deckFingerprint(text);
+
+    const cached = refresh ? null : readCachedDeck(fingerprint);
+    if (cached) {
+      return of(cached.deck).pipe(tap(deck => {
+        this.flagSubscription?.unsubscribe(); // stop any lookup for a previous deck
+        this.setCurrentDeck(deck, text, sample, cached.savedAt);
+        this.flagsFailed.set(false);
+        this.flagsLoading.set(false);  // cached decks already have their flags
+        this.reportPowerLevel();       // recalculated with the current formula
+      }));
+    }
+    if (refresh) removeCachedDeck(fingerprint);
+
     const { commanderNames, entries } = parseDecklist(text);
 
     const allNames = [...commanderNames, ...entries.map(e => e.name)];
 
     return this.scryfall.getCardsByName(allNames).pipe(
       // step 2: once we know which cards they are, look up each one's cheapest printing
-      switchMap(({ found, notFound }) =>
+      switchMap(({ found, notFound, aliases }) =>
         this.scryfall.getCheapestPrices([...new Set(found.map(c => c.oracle_id))]).pipe(
-          map(cheapest => ({ found, notFound, cheapest }))
+          map(cheapest => ({ found, notFound, aliases, cheapest }))
         )
       ),
-      map(({ found, notFound, cheapest }) => {
+      map(({ found, notFound, aliases, cheapest }) => {
         const lookup = buildLookup(found);
+        // alternate names (e.g. "Helm's Deep") point at the real card they were resolved to
+        aliases.forEach((card, alias) => lookup.set(alias, card));
         const attach = (e: { quantity: number; name: string }): DeckEntry => {
           const card = lookup.get(e.name.toLowerCase());
           return { ...e, card, cheapestPrice: card ? cheapest.get(card.oracle_id) : undefined };
@@ -106,10 +161,30 @@ export class DeckService {
         };
       }),
       tap(deck => {
-        this.deck.set(deck); // save it so the deck page can read it
-        this.loadFlags(deck); // then fetch fast mana / tutor flags in the background
+        this.setCurrentDeck(deck, text, sample, null);
+        this.loadFlags(deck, fingerprint); // then fetch fast mana / tutor flags in the background
       })
     );
+  }
+
+  /** Re-imports the current deck with fresh Scryfall data, ignoring the cache. */
+  refresh(): Observable<Deck> {
+    const sample = this.sampleDetails();
+    const id = this.sampleId();
+    return this.importDecklist(
+      this.decklistText(),
+      id && sample ? { id, name: sample.name, notes: sample.notes, builtIn: sample.builtIn, decklist: '', commanders: [] } : null,
+      true,
+    );
+  }
+
+  /** Stores everything the pages read about the newly loaded deck. */
+  private setCurrentDeck(deck: Deck, text: string, sample: SampleDeck | null, cachedAt: Date | null) {
+    this.deck.set(deck); // the deck page reads this
+    this.decklistText.set(text);
+    this.cachedAt.set(cachedAt);
+    this.sampleId.set(sample?.id ?? null);
+    this.sampleDetails.set(sample ? { name: sample.name, notes: sample.notes ?? '', builtIn: !!sample.builtIn } : null);
   }
 }
 

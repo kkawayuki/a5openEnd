@@ -1,6 +1,8 @@
 @if (deckService.deck(); as deck) {
   @if (deckService.stats(); as stats) {
     <header>
+      <!-- commander names on the left, color identity symbols on the right -->
+      <div class="title-row">
       <h1>
         @for (commander of deck.commanders; track commander.name; let last = $last) {
           {{ commander.card?.name ?? commander.name }}@if (!last) { + }
@@ -8,7 +10,21 @@
           Unknown commander
         }
       </h1>
-      <p class="muted">Color identity: {{ stats.colorIdentity.join('') || 'Colorless' }}</p>
+      <div class="colors" role="img" [attr.aria-label]="'Color identity: ' + (stats.colorIdentity.join('') || 'colorless')">
+        @for (color of colorSymbols(stats.colorIdentity); track color) {
+          <img class="mana-symbol" [src]="'https://svgs.scryfall.io/card-symbols/' + color + '.svg'" [alt]="color" width="28" height="28" />
+        }
+      </div>
+      </div>
+      @if (deckService.cachedAt(); as cachedAt) {
+        <!-- loaded from the 24-hour browser cache instead of Scryfall -->
+        <p class="muted cache-note">
+          Card data saved {{ cachedAt | date: 'MMM d, h:mm a' }}.
+          <button class="link" (click)="refresh()" [disabled]="refreshing">
+            @if (refreshing) { <span class="spinner" aria-hidden="true"></span> Refreshing… } @else { Refresh from Scryfall }
+          </button>
+        </p>
+      }
     </header>
 
     @if (deck.notFound.length) {
@@ -17,24 +33,22 @@
 
     <div class="grid">
       <app-stat-tile label="Total price" [value]="(stats.totalPrice | currency) ?? ''" />
-      <app-stat-tile label="Total mana value" [value]="stats.totalManaValue"
-                     [hint]="'avg ' + (stats.averageManaValue | number: '1.2-2') + ', non-land cards'" />
-      <app-stat-tile label="Tutors" [value]="stats.tutorCount" [loading]="deckService.flagsLoading()" />
-      <app-stat-tile label="Fast mana" [value]="stats.fastManaCount" [loading]="deckService.flagsLoading()" />
       <app-stat-tile label="Commander EDHREC rank" [value]="stats.commanderRank ? '#' + stats.commanderRank : '—'" />
-      <!-- game changers only decide the bracket; they don't affect the power level -->
-      <app-stat-tile label="Game changers" [value]="stats.gameChangers.length"
-                     [hint]="stats.minimumBracket.label + (stats.gameChangers.length ? ': ' + stats.gameChangers.join(', ') : '')" />
     </div>
 
     <div class="two-col">
       <app-power-meter [powerLevel]="stats.powerLevel" [pending]="deckService.flagsLoading()" />
-      <app-mana-curve [curve]="stats.manaCurve" />
+      <app-mana-curve [curve]="stats.manaCurve" [totalManaValue]="stats.totalManaValue"
+                      [averageManaValue]="stats.averageManaValue" />
       <app-tag-breakdown [summary]="deckService.flagSummary()" [loading]="deckService.flagsLoading()"
-                         [failed]="deckService.flagsFailed()" />
+                         [failed]="deckService.flagsFailed()"
+                         [gameChangers]="stats.gameChangers" [bracketLabel]="stats.minimumBracket.label"
+                         [totalSalt]="stats.totalSalt" [saltyCards]="stats.saltyCards" />
     </div>
 
     <app-card-list [entries]="deck.cards" />
+
+    <app-save-deck />
   }
 } @else {
   <section class="panel empty">

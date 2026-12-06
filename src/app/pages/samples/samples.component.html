@@ -1,23 +1,93 @@
-<h1>Sample decks</h1>
-<p class="muted">Saved decks for testing. Loading one imports it and opens the deck page.</p>
+<h1>
+  Sample decks
+  @if (testing) { <span class="testing-badge" title="APP_MODE=testing in server/.env">Testing mode</span> }
+</h1>
+<p class="muted">
+  Built-in test decks plus decks saved from the deck page. Loading one imports it and opens the deck page.
+</p>
 
 @if (error) {
   <p class="error">{{ error }}</p>
 }
+@if (savedLoading) {
+  <p class="muted"><span class="spinner" aria-hidden="true"></span> Loading saved decks…</p>
+}
+@if (savedError) {
+  <p class="error">{{ savedError }}</p>
+}
 
-<div class="decks">
-  @for (deck of decks; track deck.id) {
-    <article class="panel deck">
-      <!-- one card image per commander; partner decks show both side by side -->
-      <div class="commanders">
-        @for (commander of deck.commanders; track commander.name) {
-          <img [src]="commander.imageUrl" [alt]="commander.name" loading="lazy" />
+<!-- built-in samples first, then decks users saved from the deck page, split by a faint line -->
+<section aria-labelledby="samples-heading">
+  <h2 id="samples-heading" class="section-heading">Sample decks</h2>
+  <div class="decks">
+    @for (deck of sampleDecks; track deck.id) {
+      <ng-container *ngTemplateOutlet="deckCard; context: { $implicit: deck }" />
+    }
+  </div>
+</section>
+
+<hr class="divider" />
+
+<section aria-labelledby="user-heading">
+  <h2 id="user-heading" class="section-heading">User-uploaded decks</h2>
+  @if (!savedLoading && !savedError && userDecks.length === 0) {
+    <p class="muted">No uploaded decks yet. Import a deck and use "Save deck" on the deck page to add one.</p>
+  }
+  <div class="decks">
+    @for (deck of userDecks; track deck.id) {
+      <ng-container *ngTemplateOutlet="deckCard; context: { $implicit: deck }" />
+    }
+  </div>
+</section>
+
+<!-- one deck card, used by both sections -->
+<ng-template #deckCard let-deck>
+  <article class="panel deck">
+    <!-- header: first commander's art, edge to edge, darkened so the name on top stays readable -->
+    <header class="art">
+      @if (artUrl(deck); as url) {
+        <img class="art-img" [src]="url" [alt]="deck.commanders[0].name" loading="lazy" />
+      }
+      @if (colorSymbols(deck); as symbols) {
+        @if (symbols.length) {
+          <div class="colors" [attr.aria-label]="'Color identity: ' + (deckStats[deck.id]?.colorIdentity?.join('') || 'colorless')">
+            @for (symbol of symbols; track symbol.color) {
+              <img class="mana-symbol" [src]="symbol.url" [alt]="symbol.color" width="22" height="22" />
+            }
+          </div>
+        }
+      }
+      <div class="title">
+        <p class="commanders">{{ commanderNames(deck) }}</p>
+        <!-- name wraps onto more lines instead of running under the power level circle -->
+        <div class="name-row">
+          <h2>{{ nameFor(deck) }}</h2>
+          @if (deckStats[deck.id]?.powerLevel; as powerLevel) {
+            <span class="power" title="Power level from the last time this deck was loaded">
+              {{ powerLevel.toFixed(1) }}
+            </span>
+          } @else {
+            <span class="power" title="Load this deck to calculate its power level">–</span>
+          }
+        </div>
+      </div>
+    </header>
+
+    <div class="body">
+      @if (notesFor(deck); as notes) {
+        <p class="notes">{{ notes }}</p>
+      }
+
+      <div class="actions">
+        <button (click)="loadDeck(deck)" [disabled]="loadingId !== null">
+          {{ loadingId === deck.id ? 'Looking up cards…' : 'Load deck' }}
+        </button>
+        @if (!deck.builtIn) {
+          <button class="danger" (click)="removeDeck(deck)" [disabled]="removingId === deck.id">
+            {{ removingId === deck.id ? 'Removing…' : 'Remove' }}
+          </button>
         }
       </div>
-      <h2>{{ deck.name }}</h2>
-      <button (click)="loadDeck(deck)" [disabled]="loadingId !== null">
-        {{ loadingId === deck.id ? 'Looking up cards…' : 'Load deck' }}
-      </button>
-    </article>
-  }
-</div>
+    </div>
+  </article>
+</ng-template>

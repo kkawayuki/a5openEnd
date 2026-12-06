@@ -523,3 +523,8 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# secrets (MongoDB password etc.): never commit these
+.env
+.env.*
+!.env.example

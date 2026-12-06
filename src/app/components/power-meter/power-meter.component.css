@@ -1,10 +1,32 @@
-.bar { height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; }
+.bar { position: relative; height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; }
 .fill { height: 100%; background: var(--accent); }
-.factors { list-style: none; padding: 0; margin: 16px 0 0; }
-.factors li { display: flex; justify-content: space-between; padding: 4px 0; }
+
+.factors { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.factor-label { display: block; margin-bottom: 4px; font-size: 14px; }
 .factors small { color: var(--muted); }
+.factor-bar { height: 10px; }
+
+/* semi-transparent line every 10% of the bar, drawn on top of the fill */
+.ticks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(10% - 1px),
+    rgba(0, 0, 0, 0.18) calc(10% - 1px) 10%
+  );
+  pointer-events: none;
+}
+
+/* "Casual" above the left end of each bar, "Competitive" above the right */
+.scale { display: flex; justify-content: space-between; margin-bottom: 2px; font-size: 11px; color: var(--muted); }
 .pending { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
 /* fill the grid cell so this panel matches the height of the panels beside it */
 :host { display: block; }
 :host > .panel { height: 100%; }
+
+/* title on the left, "?" link in the top-right corner */
+.heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.heading h2 { margin-bottom: 12px; }

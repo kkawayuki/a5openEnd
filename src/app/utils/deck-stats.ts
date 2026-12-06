@@ -1,5 +1,6 @@
 // Pure functions that turn a Deck into DeckStats. No Angular here, so it's easy to test and tweak.
-import { Bracket, Deck, DeckEntry, DeckStats, PowerLevel } from '../models/card.model';
+import { Bracket, Deck, DeckEntry, DeckStats, PowerLevel, ScryfallCard } from '../models/card.model';
+import { SALT_SCORES } from '../data/salt-scores';
 
 export function computeStats(deck: Deck): DeckStats {
   const all = [...deck.commanders, ...deck.cards].filter(e => e.card);
@@ -32,14 +33,28 @@ export function computeStats(deck: Deck): DeckStats {
   const ranks = deck.commanders.map(c => c.card?.edhrec_rank).filter((r): r is number => r !== undefined);
   const commanderRank = ranks.length ? Math.min(...ranks) : null;
 
+  // EDHREC salt: summed over every copy of every card (commanders included); unlisted cards are 0
+  const salted = all
+    .map(e => ({ name: e.card!.name, quantity: e.quantity, salt: saltScore(e.card!) }))
+    .filter(c => c.salt > 0)
+    .sort((a, b) => b.salt - a.salt);
+  const totalSalt = Math.round(salted.reduce((sum, c) => sum + c.salt * c.quantity, 0) * 10) / 10;
+  const saltyCards = salted.map(c => `${c.name} (${c.salt.toFixed(2)})`);
+
   const colorIdentity = [...new Set(deck.commanders.flatMap(c => c.card?.color_identity ?? []))];
 
   return {
     totalCards, totalPrice, totalManaValue, averageManaValue, manaCurve, gameChangers, commanderRank,
-    colorIdentity, tutorCount, fastManaCount,
+    colorIdentity, tutorCount, fastManaCount, totalSalt, saltyCards,
     minimumBracket: minimumBracket(gameChangers.length),
-    powerLevel: computePowerLevel({ totalManaValue, tutorCount, totalPrice, fastManaCount }),
+    powerLevel: computePowerLevel({ totalManaValue, tutorCount, totalPrice, fastManaCount, totalSalt }),
   };
+}
+
+/** A card's EDHREC salt score (0 if it isn't among the saltiest cards in data/salt-scores.ts). */
+export function saltScore(card: ScryfallCard): number {
+  const name = card.name.toLowerCase();
+  return SALT_SCORES[name] ?? SALT_SCORES[name.split(' // ')[0]] ?? 0;
 }
 
 /**
@@ -77,6 +92,7 @@ export interface PowerLevelInputs {
   tutorCount: number;
   totalPrice: number;
   fastManaCount: number;
+  totalSalt: number;           // sum of EDHREC salt scores
 }
 
 /**
@@ -85,19 +101,24 @@ export interface PowerLevelInputs {
  * to be revised. Weights must add up to 1.
  */
 export function computePowerLevel(inputs: PowerLevelInputs): PowerLevel {
-  const { totalManaValue, tutorCount, totalPrice, fastManaCount } = inputs;
+  const { totalManaValue, tutorCount, totalPrice, fastManaCount, totalSalt } = inputs;
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
   const factors = [
     // total MV 250+ -> 0, 140 or lower -> 1 (lower total = cheaper, faster deck)
-    { label: 'Total mana value', weight: 0.40, value: clamp((250 - totalManaValue) / (250 - 140)) },
+    { label: 'Total mana value', weight: 0.30, value: clamp((250 - totalManaValue) / (250 - 140)) },
     // PLACEHOLDER: 0 tutors -> 0, 6+ -> 1
     { label: 'Tutors', weight: 0.30, value: clamp(tutorCount / 6) },
-    // PLACEHOLDER: $100 -> 0, $5000 -> 1 (log scale, so each doubling counts the same)
-    { label: 'Deck price', weight: 0.15, value: clamp(Math.log10(Math.max(totalPrice, 1) / 100) / Math.log10(50)) },
+    // $40 or less -> 0, $200 -> 0.5 (middle), $1000+ -> 1.
+    // Log scale: each 5x increase in price adds 0.5, so $200 sits halfway between $40 and $1000.
+    { label: 'Deck price', weight: 0.15, value: clamp(Math.log(Math.max(totalPrice, 1) / 40) / Math.log(1000 / 40)) },
     // 0-1 fast mana -> 0 (almost every deck runs Sol Ring, so the first piece doesn't count),
     // then each piece from the 2nd on adds 20%, reaching the max at 6+
     { label: 'Fast mana', weight: 0.15, value: clamp((fastManaCount - 1) / 5) },
+    // total EDHREC salt: 0 -> 0, 60+ -> 1. Measured on the sample decks: casual decks land around 1-13,
+    // focused B4 decks around 25-33, the cEDH Kraum/Tymna list around 72.
+    // Salty cards overlap a lot with tutors/fast mana, which is why this weight stays small.
+    { label: 'Salt', weight: 0.10, value: clamp(totalSalt / 60) },
   ];
 
   const weighted = factors.reduce((sum, f) => sum + f.value * f.weight, 0);

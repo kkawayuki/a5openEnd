@@ -1,6 +1,24 @@
 <div class="panel">
   <h2>Card roles <span class="muted small">(from Scryfall oracle tags)</span></h2>
 
+  <!-- game changers: they set the minimum bracket but don't affect the power level -->
+  <details>
+    <summary>
+      <span>Game changers <span class="muted small">{{ bracketLabel }}</span></span>
+      <span class="count">{{ gameChangers.length }}</span>
+    </summary>
+    <p class="cards">{{ gameChangers.length ? gameChangers.join(', ') : 'None' }}</p>
+  </details>
+
+  <!-- EDHREC salt: how much players dislike facing these cards (part of the power level) -->
+  <details>
+    <summary>
+      <span>Salt <span class="muted small">total from EDHREC</span></span>
+      <span class="count">{{ totalSalt }}</span>
+    </summary>
+    <p class="cards">{{ saltyCards.length ? saltyCards.join(', ') : 'None' }}</p>
+  </details>
+
   @if (loading) {
     <p class="muted"><span class="spinner" role="status" aria-hidden="true"></span> Loading from Scryfall…</p>
   } @else if (failed) {

@@ -1,4 +1,5 @@
 .small { font-size: 13px; font-weight: normal; }
+summary .small { margin-left: 6px; }
 details { border-bottom: 1px solid var(--border); }
 summary { display: flex; justify-content: space-between; padding: 6px 0; cursor: pointer; }
 .count { font-weight: 700; }

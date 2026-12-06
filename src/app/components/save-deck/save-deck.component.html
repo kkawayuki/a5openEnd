@@ -1,0 +1,29 @@
+<div class="panel">
+  <h2>{{ editableSampleId ? 'Edit sample deck' : 'Save to sample decks' }}</h2>
+
+  @if (saved) {
+    <p>
+      @if (editableSampleId) {
+        Updated the sample's name and description.
+      } @else {
+        {{ replaced ? "Updated your saved deck with the same cards." : "Saved!" }}
+      }
+      <a routerLink="/samples">View it on the Sample decks page</a>
+    </p>
+  } @else {
+    <label for="deck-name">Deck name</label>
+    <input id="deck-name" type="text" [(ngModel)]="name" maxlength="100" />
+
+    <label for="deck-notes">Notes <span class="muted">(optional)</span></label>
+    <textarea id="deck-notes" rows="3" [(ngModel)]="notes" maxlength="2000"
+              placeholder="e.g. what the deck does, upgrades planned, how it plays"></textarea>
+
+    <button (click)="save()" [disabled]="saving || !name.trim()">
+      @if (saving) { <span class="spinner" aria-hidden="true"></span> Saving… } @else { {{ editableSampleId ? 'Save changes' : 'Save deck' }} }
+    </button>
+
+    @if (error) {
+      <p class="error">{{ error }}</p>
+    }
+  }
+</div>

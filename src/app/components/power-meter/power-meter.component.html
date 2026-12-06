@@ -1,18 +1,30 @@
 <div class="panel">
-  <h2>
-    Power level: {{ powerLevel.score | number: '1.1-1' }} / 10
-    @if (pending) { <span class="spinner" role="status" aria-label="Updating"></span> }
-  </h2>
-  <div class="bar"><div class="fill" [style.width]="fillPercent"></div></div>
+  <div class="heading">
+    <h2>
+      Power level: {{ powerLevel.score | number: '1.1-1' }} / 10
+      @if (pending) { <span class="spinner" role="status" aria-label="Updating"></span> }
+    </h2>
+    <!-- top-right link to the explanation page -->
+    <a class="help-circle" routerLink="/about" aria-label="How the power level works" title="How the power level works">?</a>
+  </div>
   @if (pending) {
     <p class="pending">Still loading tutors and fast mana, so this score will go up shortly…</p>
   }
 
+  <!-- each factor as a 0-100% bar (no number shown); tick lines mark every 10% -->
   <ul class="factors">
     @for (factor of powerLevel.factors; track factor.label) {
       <li>
-        <span>{{ factor.label }} <small>({{ factor.weight | percent }} weight)</small></span>
-        <span>{{ factor.value | percent }}</span>
+        <span class="factor-label">{{ factor.label }} <small>({{ factor.weight | percent }} weight)</small></span>
+        <!-- reminder of which end is which -->
+        <div class="scale" aria-hidden="true">
+          <span>Casual</span>
+          <span>Competitive</span>
+        </div>
+        <div class="bar factor-bar ticks" role="meter" aria-valuemin="0" aria-valuemax="100"
+             [attr.aria-valuenow]="factor.value * 100" [attr.aria-label]="factor.label">
+          <div class="fill" [style.width.%]="factor.value * 100"></div>
+        </div>
       </li>
     }
   </ul>

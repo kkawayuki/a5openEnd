@@ -1,5 +1,17 @@
 :host { display: flex; flex-direction: column; gap: 16px; }
-header h1 { margin-bottom: 4px; }
+
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .empty { text-align: center; }
+
+.cache-note { margin-top: 2px; font-size: 13px; }
+/* a button that looks like a link */
+button.link { padding: 0; background: none; border: none; color: var(--accent); font-weight: 600; font-size: inherit; }
+button.link:hover:not(:disabled) { text-decoration: underline; }
+
+/* commander names left, color identity symbols right, vertically centered on the heading */
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.title-row h1 { margin: 0; }
+.colors { display: flex; gap: 4px; flex: none; }
+.colors img { width: 28px; height: 28px; }
+

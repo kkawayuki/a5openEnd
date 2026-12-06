@@ -1,0 +1,211 @@
+// Express API for user-saved sample decks, stored in MongoDB Atlas.
+// The browser never sees the database password: only this server does (from .env).
+//
+// Routes (all JSON):
+//   GET    /api/decks                 list saved decks, newest first
+//   POST   /api/decks                 save a deck  { name, notes, decklist, fingerprint, commanders, powerLevel? }
+//                                     a saved deck with the same fingerprint is REPLACED instead of duplicated
+//   DELETE /api/decks/:id             remove a saved deck (and its stored stats); protected samples can't be removed
+//
+// Decks with builtIn: true in the database are protected samples: they can't be deleted, and saving an
+// identical deck won't overwrite them. That flag is only set directly in the database, never through the API.
+//   GET    /api/deck-stats            { [deckId]: { powerLevel, colorIdentity, notes } } for built-in and saved decks
+//   PUT    /api/deck-stats/:deckId    store a deck's latest stats  { powerLevel, colorIdentity }
+//   GET    /api/config                { testing } so the app knows whether to show testing-only tools
+//   PUT    /api/deck-details/:deckId  edit any sample deck's name/description { name?, notes? }  (TESTING MODE ONLY)
+//
+// Testing mode: APP_MODE=testing in .env. Anything else (or unset) is production, where testing-only
+// routes are refused. The server enforces this; the app only uses it to show or hide buttons.
+import express from 'express';
+import { MongoClient, ObjectId } from 'mongodb';
+
+const { MONGODB_URI, DB_NAME = 'edh-insights', PORT = 3000, APP_MODE = 'production' } = process.env;
+const TESTING = APP_MODE === 'testing';
+
+if (!MONGODB_URI || MONGODB_URI.includes('<cluster-host>')) {
+  console.error('MONGODB_URI is missing or still has the <cluster-host> placeholder. Fill it in server/.env.');
+  process.exit(1);
+}
+
+const client = new MongoClient(MONGODB_URI);
+await client.connect();
+const db = client.db(DB_NAME);
+const decks = db.collection('decks');
+// Deck stats (power level, color identity) live in their own collection keyed by deck id, so built-in
+// decks (which only exist in the Angular code, not in the database) can have them too.
+// (The collection is named "powerLevels" because that's all it held at first.)
+const powerLevels = db.collection('powerLevels');
+
+// One saved deck per fingerprint. "partial" so older decks saved before fingerprints existed are allowed.
+await decks.createIndex(
+  { fingerprint: 1 },
+  { unique: true, partialFilterExpression: { fingerprint: { $type: 'string' } } }
+);
+console.log(`Connected to MongoDB database "${DB_NAME}"`);
+console.log(TESTING ? 'TESTING mode: sample names and descriptions can be edited' : 'Production mode');
+
+const app = express();
+app.use(express.json({ limit: '100kb' }));
+
+// Limits keep one request from storing huge documents.
+const LIMITS = { name: 100, notes: 2000, decklist: 20000, commanders: 4 };
+const IMAGE_HOST = 'https://cards.scryfall.io/'; // only allow Scryfall card images
+const DECK_ID = /^[a-z0-9-]{1,64}$/i;           // built-in ids ("kraum-tymna") and MongoDB ids
+const COLORS = ['W', 'U', 'B', 'R', 'G'];
+
+/** A power level must be a number from 1 to 10; returns it rounded to 1 decimal, or null. */
+function cleanPowerLevel(value) {
+  return typeof value === 'number' && value >= 1 && value <= 10 ? Math.round(value * 10) / 10 : null;
+}
+
+/** Color identity must be a list of W/U/B/R/G; returns it deduplicated in WUBRG order, or null. */
+function cleanColorIdentity(value) {
+  if (!Array.isArray(value) || !value.every(c => COLORS.includes(c))) return null;
+  return COLORS.filter(c => value.includes(c));
+}
+
+/** Checks and cleans a deck from the request body. Returns { deck } or { error }. */
+function validateDeck(body) {
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const notes = typeof body?.notes === 'string' ? body.notes.trim() : '';
+  const decklist = typeof body?.decklist === 'string' ? body.decklist.trim() : '';
+  const fingerprint = typeof body?.fingerprint === 'string' ? body.fingerprint : '';
+  const commanders = Array.isArray(body?.commanders) ? body.commanders : [];
+
+  if (!name || name.length > LIMITS.name) return { error: `Name is required (max ${LIMITS.name} characters).` };
+  if (notes.length > LIMITS.notes) return { error: `Notes can be at most ${LIMITS.notes} characters.` };
+  if (!decklist || decklist.length > LIMITS.decklist) return { error: 'Decklist is required and must be under 20,000 characters.' };
+  if (!fingerprint || fingerprint.length > LIMITS.decklist) return { error: 'Missing deck fingerprint.' };
+  if (commanders.length > LIMITS.commanders) return { error: 'Too many commanders.' };
+
+  const cleanCommanders = [];
+  for (const c of commanders) {
+    if (typeof c?.name !== 'string' || !c.name.trim() || c.name.length > 200) return { error: 'Invalid commander name.' };
+    const imageUrl = typeof c.imageUrl === 'string' && c.imageUrl.startsWith(IMAGE_HOST) ? c.imageUrl : '';
+    cleanCommanders.push({ name: c.name.trim(), imageUrl });
+  }
+
+  return { deck: { name, notes, decklist, fingerprint, commanders: cleanCommanders } };
+}
+
+/** Converts a MongoDB document to what the app expects (string id instead of _id). */
+const toJson = ({ _id, ...rest }) => ({ id: _id.toString(), ...rest });
+
+/** Saves (or overwrites) a deck's stats. */
+const storeStats = (deckId, stats) =>
+  powerLevels.updateOne({ _id: deckId }, { $set: { ...stats, updatedAt: new Date() } }, { upsert: true });
+
+app.get('/api/decks', async (req, res, next) => {
+  try {
+    const docs = await decks.find().sort({ createdAt: -1 }).limit(200).toArray();
+    res.json(docs.map(toJson));
+  } catch (err) { next(err); }
+});
+
+app.post('/api/decks', async (req, res, next) => {
+  try {
+    const { deck, error } = validateDeck(req.body);
+    if (error) return res.status(400).json({ error });
+
+    // an identical protected sample can't be overwritten
+    const sample = await decks.findOne({ fingerprint: deck.fingerprint, builtIn: true });
+    if (sample) return res.status(409).json({ error: `This is the same deck as the sample "${sample.name}".` });
+
+    // Insert, or replace the deck with the same fingerprint (keeps its id and original createdAt).
+    const result = await decks.findOneAndUpdate(
+      { fingerprint: deck.fingerprint },
+      { $set: { ...deck, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
+      { upsert: true, returnDocument: 'after', includeResultMetadata: true }
+    );
+    const saved = toJson(result.value);
+    const replaced = !!result.lastErrorObject?.updatedExisting;
+
+    const powerLevel = cleanPowerLevel(req.body?.powerLevel);
+    if (powerLevel !== null) await storeStats(saved.id, { powerLevel });
+
+    res.status(replaced ? 200 : 201).json({ ...saved, replaced });
+  } catch (err) { next(err); }
+});
+
+app.delete('/api/decks/:id', async (req, res, next) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid deck id.' });
+    const _id = new ObjectId(req.params.id);
+    if (await decks.findOne({ _id, builtIn: true })) {
+      return res.status(403).json({ error: 'Sample decks cannot be removed.' });
+    }
+    const result = await decks.deleteOne({ _id, builtIn: { $ne: true } });
+    if (result.deletedCount === 0) return res.status(404).json({ error: 'Deck not found.' });
+    await powerLevels.deleteOne({ _id: req.params.id });
+    res.status(204).end();
+  } catch (err) { next(err); }
+});
+
+app.get('/api/deck-stats', async (req, res, next) => {
+  try {
+    const docs = await powerLevels.find().limit(500).toArray();
+    res.json(Object.fromEntries(docs.map(d => [d._id, { powerLevel: d.powerLevel, colorIdentity: d.colorIdentity, name: d.name, notes: d.notes }])));
+  } catch (err) { next(err); }
+});
+
+app.put('/api/deck-stats/:deckId', async (req, res, next) => {
+  try {
+    const { deckId } = req.params;
+    const powerLevel = cleanPowerLevel(req.body?.powerLevel);
+    const colorIdentity = cleanColorIdentity(req.body?.colorIdentity);
+    if (!DECK_ID.test(deckId)) return res.status(400).json({ error: 'Invalid deck id.' });
+    if (powerLevel === null) return res.status(400).json({ error: 'powerLevel must be a number from 1 to 10.' });
+    if (colorIdentity === null) return res.status(400).json({ error: 'colorIdentity must be a list of W, U, B, R, G.' });
+    await storeStats(deckId, { powerLevel, colorIdentity });
+    res.json({ deckId, powerLevel, colorIdentity });
+  } catch (err) { next(err); }
+});
+
+app.get('/api/config', (req, res) => res.json({ testing: TESTING }));
+
+/**
+ * Edits a sample deck's name and/or description. Saved decks are updated in the decks collection; decks
+ * that only exist in the Angular code (e.g. "kraum-tymna") have their edits stored with their stats instead.
+ * Send only the fields being changed.
+ */
+app.put('/api/deck-details/:deckId', async (req, res, next) => {
+  try {
+    if (!TESTING) return res.status(403).json({ error: 'Names and descriptions can only be edited in testing mode.' });
+
+    const { deckId } = req.params;
+    if (!DECK_ID.test(deckId)) return res.status(400).json({ error: 'Invalid deck id.' });
+
+    const changes = {};
+    if (req.body?.name !== undefined) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (!name || name.length > LIMITS.name) {
+        return res.status(400).json({ error: `Name must be 1 to ${LIMITS.name} characters.` });
+      }
+      changes.name = name;
+    }
+    if (req.body?.notes !== undefined) {
+      const notes = typeof req.body.notes === 'string' ? req.body.notes.trim() : null;
+      if (notes === null || notes.length > LIMITS.notes) {
+        return res.status(400).json({ error: `Notes must be text of at most ${LIMITS.notes} characters.` });
+      }
+      changes.notes = notes;
+    }
+    if (Object.keys(changes).length === 0) return res.status(400).json({ error: 'Nothing to change.' });
+
+    const update = { $set: { ...changes, updatedAt: new Date() } };
+    if (ObjectId.isValid(deckId)) {
+      const result = await decks.updateOne({ _id: new ObjectId(deckId) }, update);
+      if (result.matchedCount > 0) return res.json({ deckId, ...changes });
+    }
+    await powerLevels.updateOne({ _id: deckId }, update, { upsert: true });
+    res.json({ deckId, ...changes });
+  } catch (err) { next(err); }
+});
+
+// Last-resort error handler: log details on the server, send a generic message to the browser.
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Server error.' });
+});
+
+app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`));
