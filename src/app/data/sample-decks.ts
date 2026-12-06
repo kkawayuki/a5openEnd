@@ -10,6 +10,7 @@ export interface SampleDeck {
   commanders: { name: string; imageUrl: string }[];
   decklist: string;
   notes?: string;
+  rating?: number | null;  // your own 1-10 power level rating, to compare with the calculated one
   builtIn?: boolean;       // true = hard-coded below and can't be removed
 }
 

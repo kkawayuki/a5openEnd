@@ -2,3 +2,5 @@
 h2 { margin-bottom: 4px; }
 button { align-self: flex-start; margin-top: 4px; }
 .error { margin: 0; }
+
+.rating-input { max-width: 120px; }

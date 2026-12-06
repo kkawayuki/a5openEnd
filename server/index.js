@@ -12,7 +12,8 @@
 //   GET    /api/deck-stats            { [deckId]: { powerLevel, colorIdentity, notes } } for built-in and saved decks
 //   PUT    /api/deck-stats/:deckId    store a deck's latest stats  { powerLevel, colorIdentity }
 //   GET    /api/config                { testing } so the app knows whether to show testing-only tools
-//   PUT    /api/deck-details/:deckId  edit any sample deck's name/description { name?, notes? }  (TESTING MODE ONLY)
+//   PUT    /api/deck-details/:deckId  edit any sample deck's name/description/rating { name?, notes?, rating? }
+//                                     (TESTING MODE ONLY)
 //
 // Testing mode: APP_MODE=testing in .env. Anything else (or unset) is production, where testing-only
 // routes are refused. The server enforces this; the app only uses it to show or hide buttons.
@@ -58,6 +59,16 @@ function cleanPowerLevel(value) {
   return typeof value === 'number' && value >= 1 && value <= 10 ? Math.round(value * 10) / 10 : null;
 }
 
+/**
+ * Your own power level rating: a number from 1 to 10 (rounded to 1 decimal), or null/missing for none.
+ * Returns { rating } or { error }.
+ */
+function cleanRating(value) {
+  if (value === undefined || value === null || value === '') return { rating: null };
+  const rating = cleanPowerLevel(value);
+  return rating === null ? { error: 'Your rating must be a number from 1 to 10.' } : { rating };
+}
+
 /** Color identity must be a list of W/U/B/R/G; returns it deduplicated in WUBRG order, or null. */
 function cleanColorIdentity(value) {
   if (!Array.isArray(value) || !value.every(c => COLORS.includes(c))) return null;
@@ -77,6 +88,8 @@ function validateDeck(body) {
   if (!decklist || decklist.length > LIMITS.decklist) return { error: 'Decklist is required and must be under 20,000 characters.' };
   if (!fingerprint || fingerprint.length > LIMITS.decklist) return { error: 'Missing deck fingerprint.' };
   if (commanders.length > LIMITS.commanders) return { error: 'Too many commanders.' };
+  const { rating, error: ratingError } = cleanRating(body?.rating);
+  if (ratingError) return { error: ratingError };
 
   const cleanCommanders = [];
   for (const c of commanders) {
@@ -85,7 +98,7 @@ function validateDeck(body) {
     cleanCommanders.push({ name: c.name.trim(), imageUrl });
   }
 
-  return { deck: { name, notes, decklist, fingerprint, commanders: cleanCommanders } };
+  return { deck: { name, notes, rating, decklist, fingerprint, commanders: cleanCommanders } };
 }
 
 /** Converts a MongoDB document to what the app expects (string id instead of _id). */
@@ -144,7 +157,7 @@ app.delete('/api/decks/:id', async (req, res, next) => {
 app.get('/api/deck-stats', async (req, res, next) => {
   try {
     const docs = await powerLevels.find().limit(500).toArray();
-    res.json(Object.fromEntries(docs.map(d => [d._id, { powerLevel: d.powerLevel, colorIdentity: d.colorIdentity, name: d.name, notes: d.notes }])));
+    res.json(Object.fromEntries(docs.map(d => [d._id, { powerLevel: d.powerLevel, colorIdentity: d.colorIdentity, name: d.name, notes: d.notes, rating: d.rating }])));
   } catch (err) { next(err); }
 });
 
@@ -164,13 +177,13 @@ app.put('/api/deck-stats/:deckId', async (req, res, next) => {
 app.get('/api/config', (req, res) => res.json({ testing: TESTING }));
 
 /**
- * Edits a sample deck's name and/or description. Saved decks are updated in the decks collection; decks
+ * Edits a sample deck's name, description and/or your own power level rating. Saved decks are updated in the decks collection; decks
  * that only exist in the Angular code (e.g. "kraum-tymna") have their edits stored with their stats instead.
  * Send only the fields being changed.
  */
 app.put('/api/deck-details/:deckId', async (req, res, next) => {
   try {
-    if (!TESTING) return res.status(403).json({ error: 'Names and descriptions can only be edited in testing mode.' });
+    if (!TESTING) return res.status(403).json({ error: 'Sample decks can only be edited in testing mode.' });
 
     const { deckId } = req.params;
     if (!DECK_ID.test(deckId)) return res.status(400).json({ error: 'Invalid deck id.' });
@@ -189,6 +202,11 @@ app.put('/api/deck-details/:deckId', async (req, res, next) => {
         return res.status(400).json({ error: `Notes must be text of at most ${LIMITS.notes} characters.` });
       }
       changes.notes = notes;
+    }
+    if (req.body?.rating !== undefined) {
+      const { rating, error } = cleanRating(req.body.rating);
+      if (error) return res.status(400).json({ error });
+      changes.rating = rating;
     }
     if (Object.keys(changes).length === 0) return res.status(400).json({ error: 'Nothing to change.' });
 

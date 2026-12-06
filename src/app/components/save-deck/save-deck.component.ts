@@ -22,6 +22,7 @@ import { SAMPLE_DECKS } from '../../data/sample-decks';
 export class SaveDeckComponent implements OnInit {
   name = '';
   notes = '';
+  rating: number | null = null; // your own 1-10 power level (optional)
   saving = false;
   saved = false;
   replaced = false; // true if an identical saved deck was overwritten
@@ -43,11 +44,12 @@ export class SaveDeckComponent implements OnInit {
       error: () => { },
     });
 
-    // loaded from the Sample decks page: start with that sample's name and notes
+    // loaded from the Sample decks page: start with that sample's name, notes and rating
     const sample = this.deckService.sampleDetails();
     if (sample) {
       this.name = sample.name;
       this.notes = sample.notes;
+      this.rating = sample.rating;
       return;
     }
     // otherwise default to the commanders, e.g. "Kraum, Ludevic's Opus / Tymna the Weaver"
@@ -55,13 +57,26 @@ export class SaveDeckComponent implements OnInit {
     this.name = commanders.map(c => c.card?.name ?? c.name).join(' / ');
   }
 
+  /** The rating box, cleaned: empty -> null, otherwise a 1-10 number with 1 decimal (undefined = invalid). */
+  private cleanRating(): number | null | undefined {
+    if (this.rating === null || (this.rating as unknown) === '') return null;
+    const n = Number(this.rating);
+    return n >= 1 && n <= 10 ? Math.round(n * 10) / 10 : undefined;
+  }
+
   save() {
     const deck = this.deckService.deck();
     if (!deck) return;
 
+    const rating = this.cleanRating();
+    if (rating === undefined) {
+      this.error = 'Your rating must be a number from 1 to 10 (or leave it empty).';
+      return;
+    }
+
     const sampleId = this.editableSampleId;
     if (sampleId) {
-      this.updateSample(sampleId);
+      this.updateSample(sampleId, rating);
       return;
     }
 
@@ -80,6 +95,7 @@ export class SaveDeckComponent implements OnInit {
     this.savedDecks.save({
       name: this.name.trim(),
       notes: this.notes.trim(),
+      rating,
       decklist,
       fingerprint,
       commanders: deck.commanders.map(c => ({ name: c.card?.name ?? c.name, imageUrl: imageUrl(c) })),
@@ -99,17 +115,19 @@ export class SaveDeckComponent implements OnInit {
     });
   }
 
-  /** Testing mode: changes a protected sample's name and description. */
-  private updateSample(sampleId: string) {
+  /** Testing mode: changes a protected sample's name, description and rating. */
+  private updateSample(sampleId: string, rating: number | null) {
     this.saving = true;
     this.error = '';
-    this.savedDecks.setDetails(sampleId, { name: this.name.trim(), notes: this.notes.trim() }).subscribe({
+    this.savedDecks.setDetails(sampleId, { name: this.name.trim(), notes: this.notes.trim(), rating }).subscribe({
       next: stored => {
         this.saving = false;
         this.saved = true;
         this.replaced = true;
         // keep the deck page in step, so saving again starts from the new values
-        this.deckService.sampleDetails.update(d => d && { ...d, name: stored.name ?? d.name, notes: stored.notes ?? d.notes });
+        this.deckService.sampleDetails.update(d => d && {
+          ...d, name: stored.name ?? d.name, notes: stored.notes ?? d.notes, rating: stored.rating ?? null,
+        });
       },
       error: err => {
         this.saving = false;

@@ -8,3 +8,22 @@ summary { display: flex; justify-content: space-between; padding: 6px 0; cursor:
 /* fill the grid cell so this panel matches the height of the panels beside it */
 :host { display: block; }
 :host > .panel { height: 100%; }
+
+/* dropdown arrow before each row's label: points right when closed, down when open */
+summary { align-items: center; list-style: none; }
+summary::-webkit-details-marker { display: none; } /* hide Safari's built-in triangle */
+summary > span:first-child { display: inline-flex; align-items: baseline; }
+summary > span:first-child::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-2px) rotate(-45deg);
+  transition: transform 0.15s;
+}
+details[open] > summary > span:first-child::before { transform: translateY(-4px) rotate(45deg); }
+summary:hover > span:first-child::before { border-color: var(--text); }
+@media (prefers-reduced-motion: reduce) { summary > span:first-child::before { transition: none; } }

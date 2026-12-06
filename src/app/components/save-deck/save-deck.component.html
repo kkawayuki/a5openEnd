@@ -4,7 +4,7 @@
   @if (saved) {
     <p>
       @if (editableSampleId) {
-        Updated the sample's name and description.
+        Updated the sample's name, description and rating.
       } @else {
         {{ replaced ? "Updated your saved deck with the same cards." : "Saved!" }}
       }
@@ -17,6 +17,11 @@
     <label for="deck-notes">Notes <span class="muted">(optional)</span></label>
     <textarea id="deck-notes" rows="3" [(ngModel)]="notes" maxlength="2000"
               placeholder="e.g. what the deck does, upgrades planned, how it plays"></textarea>
+
+    <!-- your own judgement, shown next to the calculated power level on the Sample decks page -->
+    <label for="deck-rating">Your power level rating <span class="muted">(optional, 1–10)</span></label>
+    <input id="deck-rating" class="rating-input" type="number" min="1" max="10" step="0.1"
+           [(ngModel)]="rating" placeholder="e.g. 7.5" />
 
     <button (click)="save()" [disabled]="saving || !name.trim()">
       @if (saving) { <span class="spinner" aria-hidden="true"></span> Saving… } @else { {{ editableSampleId ? 'Save changes' : 'Save deck' }} }

@@ -58,10 +58,12 @@
         }
       }
       <div class="title">
-        <p class="commanders">{{ commanderNames(deck) }}</p>
-        <!-- name wraps onto more lines instead of running under the power level circle -->
+        <!-- name (wraps) with the commanders on one line under it; the power level circle stays to the right -->
         <div class="name-row">
-          <h2>{{ nameFor(deck) }}</h2>
+          <div class="names">
+            <h2>{{ nameFor(deck) }}</h2>
+            <p class="commanders" [title]="commanderNames(deck)">{{ commanderNames(deck) }}</p>
+          </div>
           @if (deckStats[deck.id]?.powerLevel; as powerLevel) {
             <span class="power" title="Power level from the last time this deck was loaded">
               {{ powerLevel.toFixed(1) }}
@@ -74,6 +76,17 @@
     </header>
 
     <div class="body">
+      <!-- your own rating vs. the calculated one (set it from the save form on the deck page) -->
+      @if (ratingFor(deck); as rating) {
+        <p class="my-rating">
+          Your rating: <strong>{{ rating.toFixed(1) }}</strong>
+          @if (ratingDifference(deck); as diff) {
+            <span class="diff" [class]="diff.sign" title="Your rating minus the calculated power level">
+              {{ diff.text }} vs. calculated
+            </span>
+          }
+        </p>
+      }
       @if (notesFor(deck); as notes) {
         <p class="notes">{{ notes }}</p>
       }

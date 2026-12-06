@@ -9,11 +9,19 @@ export type NewSavedDeck = Omit<SampleDeck, 'id' | 'builtIn'> & {
 };
 
 /** Latest stats stored for a deck each time it's loaded (shown on the Sample decks page). */
+/** Editable details of a sample deck (send only the ones being changed; rating null clears it). */
+export interface DeckDetails {
+  name?: string;
+  notes?: string;
+  rating?: number | null;
+}
+
 export interface DeckStatsSummary {
   powerLevel?: number;      // missing until the deck has been loaded once
   colorIdentity?: string[]; // missing for decks whose stats were stored before colors were added
   name?: string;            // edited name for decks that only exist in the code (testing mode)
   notes?: string;           // edited description for decks that only exist in the code (testing mode)
+  rating?: number | null;   // your own rating for decks that only exist in the code (testing mode)
 }
 
 /** Server response to a save: the stored deck, and whether it replaced an identical one. */
@@ -55,9 +63,9 @@ export class SavedDecksService {
     return this.http.get<{ testing: boolean }>('/api/config');
   }
 
-  /** Testing mode only: changes a sample deck's name and/or description. Returns what was stored. */
-  setDetails(deckId: string, details: { name?: string; notes?: string }): Observable<{ deckId: string; name?: string; notes?: string }> {
-    return this.http.put<{ deckId: string; name?: string; notes?: string }>(
+  /** Testing mode only: changes a sample deck's name, description and/or your rating. Returns what was stored. */
+  setDetails(deckId: string, details: DeckDetails): Observable<{ deckId: string } & DeckDetails> {
+    return this.http.put<{ deckId: string } & DeckDetails>(
       `/api/deck-details/${encodeURIComponent(deckId)}`, details);
   }
 

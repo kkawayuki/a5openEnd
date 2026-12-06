@@ -42,9 +42,18 @@
   z-index: 1;
   color: #fff;
 }
-.title .commanders { margin: 0 0 2px; font-size: 13px; opacity: 0.85; }
 .name-row { display: flex; align-items: center; gap: 12px; }
-.name-row h2 { margin: 0; flex: 1; min-width: 0; } /* takes the leftover width and wraps */
+.names { flex: 1; min-width: 0; } /* takes the leftover width next to the power level circle */
+.names h2 { margin: 0; }
+/* one line only: long partner names end in "…" (the full names show on hover) */
+.title .commanders {
+  margin: 2px 0 0;
+  font-size: 13px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* power level in a circle */
 .power {
   flex: none;
@@ -61,6 +70,11 @@
 }
 
 .body { display: flex; flex-direction: column; gap: 12px; padding: 16px; flex: 1; }
+.my-rating { margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+/* small pill: green if you rate it higher than the calculation, red if lower */
+.diff { padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); }
+.diff.up { background: #e3f1e5; color: #1e6b2e; }
+.diff.down { background: #fbe7e5; color: var(--danger); }
 .notes { margin: 0; color: var(--muted); white-space: pre-line; } /* keep the user's line breaks */
 /* Load on the left half, Remove on the right half (sample decks only have Load, which keeps its half) */
 .actions { display: flex; gap: 8px; margin-top: auto; }

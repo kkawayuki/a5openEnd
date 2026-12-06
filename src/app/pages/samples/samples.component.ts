@@ -84,6 +84,25 @@ export class SamplesComponent implements OnInit {
     return this.deckStats[deck.id]?.name ?? deck.name;
   }
 
+  /** Your own rating: an edited one stored with its stats (decks only in the code), otherwise the deck's. */
+  ratingFor(deck: SampleDeck): number | null {
+    const stats = this.deckStats[deck.id];
+    return (stats && 'rating' in stats ? stats.rating : deck.rating) ?? null;
+  }
+
+  /**
+   * Your rating minus the calculated power level, formatted "+0.7" / "−1.2" / "±0.0".
+   * Null if either is missing.
+   */
+  ratingDifference(deck: SampleDeck): { text: string; sign: 'up' | 'down' | 'same' } | null {
+    const rating = this.ratingFor(deck);
+    const calculated = this.deckStats[deck.id]?.powerLevel;
+    if (rating === null || calculated === undefined) return null;
+    const diff = Math.round((rating - calculated) * 10) / 10;
+    if (diff === 0) return { text: '±0.0', sign: 'same' };
+    return diff > 0 ? { text: '+' + diff.toFixed(1), sign: 'up' } : { text: '−' + Math.abs(diff).toFixed(1), sign: 'down' };
+  }
+
   /** "Kraum, Ludevic's Opus / Tymna the Weaver" */
   commanderNames(deck: SampleDeck): string {
     return deck.commanders.map(c => c.name).join(' / ');
@@ -120,7 +139,7 @@ export class SamplesComponent implements OnInit {
     this.error = '';
     // passing the deck lets the deck service store the recalculated power level once it's final,
     // and pre-fill the save form with this deck's name and notes
-    this.deckService.importDecklist(deck.decklist, { ...deck, name: this.nameFor(deck), notes: this.notesFor(deck) }).subscribe({
+    this.deckService.importDecklist(deck.decklist, { ...deck, name: this.nameFor(deck), notes: this.notesFor(deck), rating: this.ratingFor(deck) }).subscribe({
       next: () => {
         this.loadingId = null;
         this.router.navigate(['/deck']);

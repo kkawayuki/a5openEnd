@@ -55,7 +55,7 @@ export class DeckService {
    */
   readonly sampleId = signal<string | null>(null);
   /** Name and notes of the sample the current deck was loaded from (pre-fills the save form). */
-  readonly sampleDetails = signal<{ name: string; notes: string; builtIn: boolean } | null>(null);
+  readonly sampleDetails = signal<{ name: string; notes: string; rating: number | null; builtIn: boolean } | null>(null);
 
   constructor(private scryfall: ScryfallService, private savedDecks: SavedDecksService) { }
 
@@ -173,7 +173,7 @@ export class DeckService {
     const id = this.sampleId();
     return this.importDecklist(
       this.decklistText(),
-      id && sample ? { id, name: sample.name, notes: sample.notes, builtIn: sample.builtIn, decklist: '', commanders: [] } : null,
+      id && sample ? { id, ...sample, decklist: '', commanders: [] } : null,
       true,
     );
   }
@@ -184,7 +184,9 @@ export class DeckService {
     this.decklistText.set(text);
     this.cachedAt.set(cachedAt);
     this.sampleId.set(sample?.id ?? null);
-    this.sampleDetails.set(sample ? { name: sample.name, notes: sample.notes ?? '', builtIn: !!sample.builtIn } : null);
+    this.sampleDetails.set(sample
+      ? { name: sample.name, notes: sample.notes ?? '', rating: sample.rating ?? null, builtIn: !!sample.builtIn }
+      : null);
   }
 }
 
