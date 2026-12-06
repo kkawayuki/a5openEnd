@@ -72,13 +72,16 @@
 .body { display: flex; flex-direction: column; gap: 12px; padding: 16px; flex: 1; }
 .my-rating { margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 /* small pill: green if you rate it higher than the calculation, red if lower */
-.diff { padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); }
+.diff { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); }
 .diff.up { background: #e3f1e5; color: #1e6b2e; }
 .diff.down { background: #fbe7e5; color: var(--danger); }
 .notes { margin: 0; color: var(--muted); white-space: pre-line; } /* keep the user's line breaks */
+/* faint line between your rating and the description (only when the deck has both) */
+.my-rating + .notes { padding-top: 12px; border-top: 1px solid rgba(0, 0, 0, 0.12); }
 /* Load on the left half, Remove on the right half (sample decks only have Load, which keeps its half) */
 .actions { display: flex; gap: 8px; margin-top: auto; }
-.actions button { flex: 0 0 calc(50% - 4px); }
+/* 32px tall: 20% shorter than the usual 40px button (border included, so Load and Remove match) */
+.actions button { flex: 0 0 calc(50% - 4px); height: 32px; padding-top: 0; padding-bottom: 0; }
 button.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
 
 /* testing mode tools */

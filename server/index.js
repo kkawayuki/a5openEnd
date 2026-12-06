@@ -1,5 +1,9 @@
 // Express API for user-saved sample decks, stored in MongoDB Atlas.
-// The browser never sees the database password: only this server does (from .env).
+// The browser never sees the database password: only this server does (from .env locally, or the
+// hosting service's environment variables when deployed).
+//
+// In deployment this one server also serves the built Angular app (dist/a5/browser) on the same
+// address, so the app's /api calls need no proxy. Locally, `ng serve` + proxy.conf.json does that job.
 //
 // Routes (all JSON):
 //   GET    /api/decks                 list saved decks, newest first
@@ -12,12 +16,15 @@
 //   GET    /api/deck-stats            { [deckId]: { powerLevel, colorIdentity, notes } } for built-in and saved decks
 //   PUT    /api/deck-stats/:deckId    store a deck's latest stats  { powerLevel, colorIdentity }
 //   GET    /api/config                { testing } so the app knows whether to show testing-only tools
+//   GET    /api/health                { ok: true } for the hosting service's health check
 //   PUT    /api/deck-details/:deckId  edit any sample deck's name/description/rating { name?, notes?, rating? }
 //                                     (TESTING MODE ONLY)
 //
 // Testing mode: APP_MODE=testing in .env. Anything else (or unset) is production, where testing-only
 // routes are refused. The server enforces this; the app only uses it to show or hide buttons.
 import express from 'express';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { MongoClient, ObjectId } from 'mongodb';
 
 const { MONGODB_URI, DB_NAME = 'edh-insights', PORT = 3000, APP_MODE = 'production' } = process.env;
@@ -46,6 +53,8 @@ console.log(`Connected to MongoDB database "${DB_NAME}"`);
 console.log(TESTING ? 'TESTING mode: sample names and descriptions can be edited' : 'Production mode');
 
 const app = express();
+app.disable('x-powered-by');  // don't advertise the framework
+app.set('trust proxy', 1);    // hosting services sit behind one proxy; use the real client address
 app.use(express.json({ limit: '100kb' }));
 
 // Limits keep one request from storing huge documents.
@@ -175,6 +184,7 @@ app.put('/api/deck-stats/:deckId', async (req, res, next) => {
 });
 
 app.get('/api/config', (req, res) => res.json({ testing: TESTING }));
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 /**
  * Edits a sample deck's name, description and/or your own power level rating. Saved decks are updated in the decks collection; decks
@@ -220,10 +230,22 @@ app.put('/api/deck-details/:deckId', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// Unknown /api routes get a JSON 404 (not the app's HTML page).
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+
+// The built Angular app, if it exists (run `npm run build` in the project root first).
+// Any other path gets index.html, so reloading /deck or /samples works (Angular's router takes over).
+const APP_DIR = fileURLToPath(new URL('../dist/a5/browser', import.meta.url));
+if (existsSync(APP_DIR)) {
+  app.use(express.static(APP_DIR, { index: false, maxAge: '1h' }));
+  app.get('/{*path}', (req, res) => res.sendFile('index.html', { root: APP_DIR }));
+  console.log(`Serving the Angular app from ${APP_DIR}`);
+}
+
 // Last-resort error handler: log details on the server, send a generic message to the browser.
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: 'Server error.' });
 });
 
-app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Listening on port ${PORT}`));

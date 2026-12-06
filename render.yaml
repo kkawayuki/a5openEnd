@@ -1,0 +1,20 @@
+# Render "Blueprint": one web service that builds the Angular app and runs the Express server,
+# which serves both the app and /api. Create it from the Render dashboard: New > Blueprint > this repo.
+# Secrets are NOT stored here: Render asks for MONGODB_URI when the service is created (sync: false).
+services:
+  - type: web
+    name: edh-deckrater
+    runtime: node
+    plan: free
+    buildCommand: npm run deploy:build
+    startCommand: npm run deploy:start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI
+        sync: false        # paste the Atlas connection string in the dashboard; never commit it
+      - key: DB_NAME
+        value: edh-insights
+      - key: APP_MODE
+        value: production  # testing-only editing is refused in production

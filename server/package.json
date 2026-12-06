@@ -5,8 +5,11 @@
   "type": "module",
   "description": "API for saving sample decks to MongoDB Atlas. The Angular app calls it through /api.",
   "scripts": {
-    "start": "node --env-file=.env index.js",
-    "dev": "node --watch --env-file=.env index.js"
+    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "node --watch --env-file-if-exists=.env index.js"
+  },
+  "engines": {
+    "node": ">=22.9"
   },
   "dependencies": {
     "express": "^5.3.0",

@@ -6,7 +6,12 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "deploy:build": "npm ci && ng build && npm ci --prefix server --omit=dev",
+    "deploy:start": "npm start --prefix server"
+  },
+  "engines": {
+    "node": ">=22.9"
   },
   "private": true,
   "dependencies": {

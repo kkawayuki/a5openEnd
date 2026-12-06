@@ -2,13 +2,13 @@
      centered column as the page (see .nav-inner), with the brand on the left and the links + help on the right -->
 <nav class="navbar">
   <div class="nav-inner">
-    <a class="brand" routerLink="/">EDH Deck Insights</a>
+    <a class="brand" routerLink="/">EDH Deckrater</a>
 
     <div class="links">
       <!-- routerLinkActive adds the "active" class when that route is showing -->
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Import</a>
-      <a routerLink="/samples" routerLinkActive="active">Samples</a>
-      <a routerLink="/deck" routerLinkActive="active">Deck</a>
+      <a routerLink="/samples" routerLinkActive="active">Decks</a>
+      <a routerLink="/deck" routerLinkActive="active">Insights</a>
     </div>
 
     <!-- circled "?" icon: the aria-label/title give it a name for screen readers and on hover -->

@@ -1,1 +1,7 @@
-main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+/* page fills at least the window height, so the footer sits at the bottom even on short pages */
+:host { display: flex; flex-direction: column; min-height: 100vh; }
+main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 16px 56px; } /* extra room above the footer */
+
+/* accent-colored strip with the disclaimer; inner width matches the navbar and page content */
+.footer { background: var(--accent); color: #fff; } /* the gold-brown accent color */
+.footer-inner { max-width: 1100px; margin: 0 auto; padding: 28px 16px; font-size: 12px; line-height: 1.5; font-style: italic; }

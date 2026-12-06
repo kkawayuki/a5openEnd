@@ -81,8 +81,8 @@
         <p class="my-rating">
           Your rating: <strong>{{ rating.toFixed(1) }}</strong>
           @if (ratingDifference(deck); as diff) {
-            <span class="diff" [class]="diff.sign" title="Your rating minus the calculated power level">
-              {{ diff.text }} vs. calculated
+            <span class="diff" [class]="diff.sign" title="How far the calculated power level is from your rating">
+              {{ diff.text }}
             </span>
           }
         </p>
@@ -93,7 +93,7 @@
 
       <div class="actions">
         <button (click)="loadDeck(deck)" [disabled]="loadingId !== null">
-          {{ loadingId === deck.id ? 'Looking up cards…' : 'Load deck' }}
+          {{ loadingId === deck.id ? 'Looking up cards…' : 'Insights' }}
         </button>
         @if (!deck.builtIn) {
           <button class="danger" (click)="removeDeck(deck)" [disabled]="removingId === deck.id">

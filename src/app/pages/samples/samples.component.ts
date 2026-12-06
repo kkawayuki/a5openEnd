@@ -91,16 +91,18 @@ export class SamplesComponent implements OnInit {
   }
 
   /**
-   * Your rating minus the calculated power level, formatted "+0.7" / "−1.2" / "±0.0".
-   * Null if either is missing.
+   * How far the calculated power level is from your rating: "0.7 underrated" if you rate the deck
+   * higher than the calculation, "1.2 overrated" if lower, "matches" if equal. Null if either is missing.
    */
   ratingDifference(deck: SampleDeck): { text: string; sign: 'up' | 'down' | 'same' } | null {
     const rating = this.ratingFor(deck);
     const calculated = this.deckStats[deck.id]?.powerLevel;
     if (rating === null || calculated === undefined) return null;
     const diff = Math.round((rating - calculated) * 10) / 10;
-    if (diff === 0) return { text: '±0.0', sign: 'same' };
-    return diff > 0 ? { text: '+' + diff.toFixed(1), sign: 'up' } : { text: '−' + Math.abs(diff).toFixed(1), sign: 'down' };
+    if (diff === 0) return { text: 'matches', sign: 'same' };
+    return diff > 0
+      ? { text: `${diff.toFixed(1)} underrated`, sign: 'up' }
+      : { text: `${Math.abs(diff).toFixed(1)} overrated`, sign: 'down' };
   }
 
   /** "Kraum, Ludevic's Opus / Tymna the Weaver" */

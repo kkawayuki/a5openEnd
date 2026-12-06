@@ -12,13 +12,13 @@
   max-width: 1100px;
   margin: 0 auto;
   padding: 0 16px;
-  height: 52px;
+  height: 68px;
   display: flex;
   align-items: center;
   gap: 32px;
 }
 
-.brand { font-weight: 700; font-size: 18px; color: var(--text); white-space: nowrap; }
+.brand { font-weight: 700; font-size: 24px; color: var(--text); white-space: nowrap; }
 .brand:hover { text-decoration: none; }
 
 /* margin-left: auto pushes the links (and the "?" after them) to the right edge */
@@ -34,5 +34,5 @@
 @media (max-width: 560px) {
   .nav-inner { gap: 16px; }
   .links { gap: 14px; }
-  .brand { font-size: 16px; }
+  .brand { font-size: 20px; }
 }
