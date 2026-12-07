@@ -7,7 +7,7 @@
 // storage can be full, disabled, or unavailable (e.g. some private windows), and the app must still work.
 import { Deck, DeckEntry, ScryfallCard } from '../models/card.model';
 
-const KEY_PREFIX = 'deck-cache:v1:'; // bump the version if the cached shape changes
+const KEY_PREFIX = 'deck-cache:v3:'; // bump the version if the cached shape changes
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 interface CacheEntry {

@@ -95,3 +95,6 @@ button.danger { background: transparent; color: var(--danger); border: 1px solid
   color: var(--accent);
   vertical-align: middle;
 }
+
+/* testing mode: "Reload all decks" button and its progress text */
+.reload-all { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; }

@@ -25,6 +25,8 @@ export interface DeckEntry {
   // undefined = not looked up yet; they load in the background after import.
   isFastMana?: boolean;
   isTutor?: boolean;
+  isFreeSpell?: boolean;
+  isAnyCardTutor?: boolean;   // tutor that can find ANY card (Demonic, Vampiric), not just one type
 }
 
 /** An imported deck after the Scryfall lookup. */
@@ -46,6 +48,7 @@ export interface DeckStats {
   colorIdentity: string[];
   tutorCount: number;
   fastManaCount: number;
+  freeSpellCount: number;
   minimumBracket: Bracket;     // from game changer count; not part of the power level
   totalSalt: number;           // EDHREC salt scores summed over the deck
   saltyCards: string[];        // "Rhystic Study (2.82)", saltiest first
@@ -58,14 +61,14 @@ export interface Bracket {
   label: string;
 }
 
-/** Final 1-10 score plus each factor's 0-1 sub-score, so the UI can explain the number. */
+/** Final 2-10 score plus each factor's 0-1 sub-score, so the UI can explain the number. */
 export interface PowerLevel {
   score: number;
   factors: { label: string; value: number; weight: number }[];
 }
 
 /** The yes/no role flags each card can have. */
-export type CardFlag = 'isFastMana' | 'isTutor';
+export type CardFlag = 'isFastMana' | 'isTutor' | 'isFreeSpell' | 'isAnyCardTutor';
 
 /** One row of the flag breakdown: how many cards in the deck have this flag. */
 export interface FlagSummary {

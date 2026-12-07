@@ -10,3 +10,18 @@
     assessment of a specific deck's powerlevel
   </p>
 </footer>
+
+<!-- full-screen overlay while a deck's cards are looked up (Import, Insights, Refresh) -->
+@if (deckService.importing()) {
+  <div class="loading-overlay" role="status" aria-live="polite">
+    <!-- which Scryfall step is running, and a bar for the whole lookup.
+         Cached decks have nothing to count and finish almost instantly, so they only get the dimmed screen. -->
+    @if (deckService.importProgress(); as progress) {
+      <p class="loading-step">{{ progress.label }}</p>
+      <div class="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+           [attr.aria-valuenow]="Math.round(progress.fraction * 100)" [attr.aria-label]="progress.label">
+        <div class="loading-fill" [style.width.%]="progress.fraction * 100"></div>
+      </div>
+    }
+  </div>
+}

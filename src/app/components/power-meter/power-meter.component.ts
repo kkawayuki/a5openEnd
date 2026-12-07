@@ -3,7 +3,7 @@ import { DecimalPipe, PercentPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PowerLevel } from '../../models/card.model';
 
-/** Shows the 1-10 power level score, plus a casual-to-competitive bar for each factor. */
+/** Shows the 2-10 power level score, plus a casual-to-competitive bar for each factor. */
 @Component({
   selector: 'app-power-meter',
   standalone: true,

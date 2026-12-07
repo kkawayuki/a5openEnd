@@ -2,6 +2,19 @@
   Sample decks
   @if (testing) { <span class="testing-badge" title="APP_MODE=testing in server/.env">Testing mode</span> }
 </h1>
+@if (testing) {
+  <!-- testing mode: recalculate every deck's stored power level with the current formula -->
+  <div class="reload-all">
+    <button (click)="reloadAll()" [disabled]="reloadAllProgress !== null || loadingId !== null">
+      {{ reloadAllProgress ? 'Reloading…' : 'Reload all decks' }}
+    </button>
+    @if (reloadAllProgress; as p) {
+      <span class="muted">{{ p.done + 1 > p.total ? p.total : p.done + 1 }} of {{ p.total }}: {{ p.name }}</span>
+    } @else if (reloadAllFailed.length) {
+      <span class="error">Couldn't fully reload: {{ reloadAllFailed.join(', ') }}</span>
+    }
+  </div>
+}
 <p class="muted">
   Built-in test decks plus decks saved from the deck page. Loading one imports it and opens the deck page.
 </p>
@@ -92,7 +105,7 @@
       }
 
       <div class="actions">
-        <button (click)="loadDeck(deck)" [disabled]="loadingId !== null">
+        <button (click)="loadDeck(deck)" [disabled]="loadingId !== null || reloadAllProgress !== null">
           {{ loadingId === deck.id ? 'Looking up cards…' : 'Insights' }}
         </button>
         @if (!deck.builtIn) {

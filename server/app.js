@@ -17,7 +17,7 @@
 // Decks with builtIn: true in the database are protected samples: they can't be deleted, and saving an
 // identical deck won't overwrite them. That flag is only set directly in the database, never through the API.
 //   GET    /api/deck-stats            { [deckId]: { powerLevel, colorIdentity, notes } } for built-in and saved decks
-//   PUT    /api/deck-stats/:deckId    store a deck's latest stats  { powerLevel, colorIdentity }
+//   PUT    /api/deck-stats/:deckId    store a deck's latest stats  { powerLevel, colorIdentity, factors? }
 //   GET    /api/config                { testing } so the app knows whether to show testing-only tools
 //   GET    /api/health                { ok: true } for the hosting service's health check
 //   PUT    /api/deck-details/:deckId  edit any sample deck's name/description/rating { name?, notes?, rating? }
@@ -96,6 +96,23 @@ function cleanRating(value) {
   if (value === undefined || value === null || value === '') return { rating: null };
   const rating = cleanPowerLevel(value);
   return rating === null ? { error: 'Your rating must be a number from 1 to 10.' } : { rating };
+}
+
+/**
+ * Per-factor power level scores, e.g. { "Tutors": 0.5 }: up to 12 labels, each scored 0-1.
+ * Returns the cleaned object, undefined if not sent, or null if invalid.
+ */
+function cleanFactors(value) {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > 12) return null;
+  const clean = {};
+  for (const [label, score] of entries) {
+    if (label.length > 40 || typeof score !== 'number' || !(score >= 0 && score <= 1)) return null;
+    clean[label] = Math.round(score * 1000) / 1000;
+  }
+  return clean;
 }
 
 /** Color identity must be a list of W/U/B/R/G; returns it deduplicated in WUBRG order, or null. */
@@ -195,10 +212,13 @@ app.put('/api/deck-stats/:deckId', async (req, res, next) => {
     const { deckId } = req.params;
     const powerLevel = cleanPowerLevel(req.body?.powerLevel);
     const colorIdentity = cleanColorIdentity(req.body?.colorIdentity);
+    const factors = cleanFactors(req.body?.factors);
     if (!DECK_ID.test(deckId)) return res.status(400).json({ error: 'Invalid deck id.' });
     if (powerLevel === null) return res.status(400).json({ error: 'powerLevel must be a number from 1 to 10.' });
     if (colorIdentity === null) return res.status(400).json({ error: 'colorIdentity must be a list of W, U, B, R, G.' });
-    await storeStats(deckId, { powerLevel, colorIdentity });
+    if (factors === null) return res.status(400).json({ error: 'factors must map up to 12 labels to scores from 0 to 1.' });
+    // per-factor scores are kept so the formula can be compared against personal ratings later
+    await storeStats(deckId, factors ? { powerLevel, colorIdentity, factors } : { powerLevel, colorIdentity });
     res.json({ deckId, powerLevel, colorIdentity });
   } catch (err) { next(err); }
 });

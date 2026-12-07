@@ -8,3 +8,16 @@ th { color: var(--muted); font-weight: 600; }
 .other { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
 .other summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .other table { margin-top: 8px; }
+
+/* hovered card's image: floats above everything and ignores the pointer so it never flickers */
+.card-preview {
+  position: fixed;
+  z-index: 50;
+  width: 244px;
+  height: 340px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  background: #2a2a2a; /* shown while the image loads */
+}
+tbody tr:hover { background: var(--bg); }

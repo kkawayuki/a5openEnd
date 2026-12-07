@@ -1,9 +1,9 @@
 <div class="panel">
-  <h2>Key cards <span class="muted small">(tutors, fast mana and game changers)</span></h2>
+  <h2>Key cards <span class="muted small">(tutors, fast mana, free interaction and game changers)</span></h2>
   @if (keyCards.length) {
     <ng-container *ngTemplateOutlet="cardTable; context: { $implicit: keyCards }" />
   } @else {
-    <p class="muted">No tutors, fast mana or game changers in this deck.</p>
+    <p class="muted">No tutors, fast mana, free interaction or game changers in this deck.</p>
   }
 
   <!-- <details> without the "open" attribute starts collapsed -->
@@ -13,6 +13,12 @@
   </details>
 </div>
 
+<!-- floating card image while a row is hovered (fixed to the window, so it never affects layout) -->
+@if (preview; as p) {
+  <img class="card-preview" [src]="p.url" alt="" [style.left.px]="p.x" [style.top.px]="p.y"
+       width="244" height="340" />
+}
+
 <!-- one table layout reused for both lists; "let-rows" receives the list passed in above -->
 <ng-template #cardTable let-rows>
   <table>
@@ -21,14 +27,17 @@
     </thead>
     <tbody>
       @for (entry of rows; track entry.name) {
-        <tr>
+        <!-- hovering a row (or focusing its link) shows the card image next to the pointer -->
+        <tr (mouseenter)="showPreview(entry, $event)" (mousemove)="movePreview($event)" (mouseleave)="hidePreview()">
           <td>{{ entry.quantity }}</td>
           <td>
             @if (entry.card) {
-              <a [href]="entry.card.scryfall_uri" target="_blank">{{ entry.card.name }}</a>
+              <a [href]="entry.card.scryfall_uri" target="_blank"
+                 (focus)="showPreviewAt(entry, $event)" (blur)="hidePreview()">{{ entry.card.name }}</a>
               @if (entry.card.game_changer) { <span class="tag">GC</span> }
               @if (entry.isFastMana) { <span class="tag">Fast mana</span> }
               @if (entry.isTutor) { <span class="tag">Tutor</span> }
+              @if (entry.isFreeSpell) { <span class="tag">Free interaction</span> }
             } @else {
               {{ entry.name }} <span class="tag missing">not found</span>
             }

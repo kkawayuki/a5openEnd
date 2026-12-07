@@ -22,6 +22,7 @@ export interface DeckStatsSummary {
   name?: string;            // edited name for decks that only exist in the code (testing mode)
   notes?: string;           // edited description for decks that only exist in the code (testing mode)
   rating?: number | null;   // your own rating for decks that only exist in the code (testing mode)
+  factors?: Record<string, number>; // each power level factor's 0-1 score (sent, not read back)
 }
 
 /** Server response to a save: the stored deck, and whether it replaced an identical one. */

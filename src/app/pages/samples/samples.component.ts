@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
+import { catchError, concatMap, from, of, tap } from 'rxjs';
 import { DeckService } from '../../services/deck.service';
 import { DeckStatsSummary, SavedDecksService } from '../../services/saved-decks.service';
 import { SAMPLE_DECKS, SampleDeck } from '../../data/sample-decks';
@@ -27,6 +28,9 @@ export class SamplesComponent implements OnInit {
   removingId: string | null = null; // deck being deleted
   error = '';
 
+  // testing mode "Reload all": which deck is being reloaded (null when idle)
+  reloadAllProgress: { done: number; total: number; name: string } | null = null;
+  reloadAllFailed: string[] = [];
   testing = false;                  // server is in testing mode: show the badge
 
   constructor(
@@ -150,6 +154,47 @@ export class SamplesComponent implements OnInit {
         this.loadingId = null;
         this.error = 'Could not reach Scryfall. Check your connection and try again.';
       },
+    });
+  }
+
+  /**
+   * Testing mode: reloads every deck, one after another, so each stored power level and color identity
+   * uses the current formula. Decks loaded in the last 24 hours come from the cache (instant);
+   * the rest take a few seconds each of Scryfall lookups.
+   */
+  reloadAll() {
+    const queue = this.decks;
+    this.error = '';
+    this.reloadAllFailed = [];
+    this.reloadAllProgress = { done: 0, total: queue.length, name: '' };
+
+    from(queue).pipe(
+      concatMap(deck => {
+        this.reloadAllProgress = { ...this.reloadAllProgress!, name: this.nameFor(deck) };
+        const details = { ...deck, name: this.nameFor(deck), notes: this.notesFor(deck), rating: this.ratingFor(deck) };
+        return this.deckService.loadCompletely(details).pipe(
+          tap(() => {
+            // show the new score right away (the server already has it)
+            const stats = this.deckService.stats();
+            if (stats && !this.deckService.flagsFailed()) {
+              this.deckStats = {
+                ...this.deckStats,
+                [deck.id]: { ...this.deckStats[deck.id], powerLevel: stats.powerLevel.score, colorIdentity: stats.colorIdentity },
+              };
+            } else {
+              this.reloadAllFailed.push(this.nameFor(deck));
+            }
+          }),
+          // one deck failing (e.g. Scryfall hiccup) shouldn't stop the rest
+          catchError(() => {
+            this.reloadAllFailed.push(this.nameFor(deck));
+            return of(undefined);
+          }),
+        );
+      }),
+      tap(() => this.reloadAllProgress = { ...this.reloadAllProgress!, done: this.reloadAllProgress!.done + 1 }),
+    ).subscribe({
+      complete: () => this.reloadAllProgress = null,
     });
   }
 

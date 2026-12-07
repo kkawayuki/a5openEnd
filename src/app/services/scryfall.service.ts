@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, concat, delay, map, of, switchMap, throwError, toArray } from 'rxjs';
+import { Observable, catchError, concat, defer, delay, map, of, switchMap, tap, throwError, toArray } from 'rxjs';
 import { ScryfallCard } from '../models/card.model';
 import { lowestPrice } from '../utils/deck-stats';
 
@@ -12,6 +12,11 @@ interface CollectionResponse {
 interface SearchResponse {
   data: ScryfallCard[];
 }
+
+/** Steps of a deck lookup, for progress reports. */
+export type LookupStage = 'cards' | 'names' | 'prices';
+/** Called when a step starts (done = 0) and after each of its requests finishes. */
+export type ProgressReport = (stage: LookupStage, done: number, total: number) => void;
 
 /** Talks to the Scryfall API. Only this file knows Scryfall's URLs and response format. */
 @Injectable({
@@ -40,7 +45,7 @@ export class ScryfallService {
    * alternate names, e.g. "Helm's Deep" (a Lord of the Rings printing of Shinka, the Bloodsoaked Keep).
    * `aliases` maps each such typed name (lowercase) to the card it turned out to be.
    */
-  getCardsByName(names: string[]): Observable<{
+  getCardsByName(names: string[], progress?: ProgressReport): Observable<{
     found: ScryfallCard[];
     notFound: string[];
     aliases: Map<string, ScryfallCard>;
@@ -51,7 +56,7 @@ export class ScryfallService {
       })
     );
 
-    return this.inSequence(requests).pipe(
+    return this.inSequence(requests, (done, total) => progress?.('cards', done, total)).pipe(
       map(responses => ({
         found: responses.flatMap(r => r.data),
         notFound: responses.flatMap(r => r.not_found.map(nf => nf.name)),
@@ -68,7 +73,7 @@ export class ScryfallService {
           )
         );
 
-        return this.inSequence(retries).pipe(
+        return this.inSequence(retries, (done, total) => progress?.('names', done, total)).pipe(
           map(results => {
             const aliases = new Map<string, ScryfallCard>();
             for (const { name, card } of results) {
@@ -90,14 +95,14 @@ export class ScryfallService {
    * Uses search with `prefer:usd-low`, which returns one printing per card: the cheapest priced one.
    * Returns a map of oracle_id -> price.
    */
-  getCheapestPrices(oracleIds: string[]): Observable<Map<string, number>> {
+  getCheapestPrices(oracleIds: string[], progress?: ProgressReport): Observable<Map<string, number>> {
     const requests = chunk(oracleIds, this.searchBatchSize).map(batch =>
       this.http.get<SearchResponse>(this.searchUrl, {
         params: { q: `(${batch.map(id => `oracleid:${id}`).join(' or ')}) prefer:usd-low` },
       })
     );
 
-    return this.inSequence(requests).pipe(
+    return this.inSequence(requests, (done, total) => progress?.('prices', done, total)).pipe(
       map(responses => {
         const prices = new Map<string, number>();
         for (const card of responses.flatMap(r => r.data)) {
@@ -143,9 +148,19 @@ export class ScryfallService {
     );
   }
 
-  /** Runs requests one at a time with a short gap between them, then emits all results as an array. */
-  private inSequence<T>(requests: Observable<T>[]): Observable<T[]> {
-    return concat(...requests.map(r => r.pipe(delay(this.requestGapMs)))).pipe(toArray());
+  /**
+   * Runs requests one at a time with a short gap between them, then emits all results as an array.
+   * `onProgress(done, total)` is called when it starts and after each request.
+   */
+  private inSequence<T>(requests: Observable<T>[], onProgress?: (done: number, total: number) => void): Observable<T[]> {
+    return defer(() => {
+      let done = 0;
+      onProgress?.(0, requests.length);
+      return concat(...requests.map(r => r.pipe(
+        delay(this.requestGapMs),
+        tap(() => onProgress?.(++done, requests.length)),
+      ))).pipe(toArray());
+    });
   }
 }
 
