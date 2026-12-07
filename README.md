@@ -16,16 +16,20 @@ Note: the README template uses the word "app" to mean the "website" OR "mobile a
 
 2. How can we run your app? Let us know any packages that need to be installed, what folder to start in, and either what file to open or what command(s) to run.
 
-- Node.js 22.9 or newer
-- npm install (in project root)
-- npm install (in server/ folder) 
-- cd server
-- npm start (start server)
-- npm start (in root to start frontend)
+- note that I have the webapp deployed at: https://mtgdeckrate.vercel.app/
 
-- note that I have the webapp deployed at: https://mtgdeckrate.vercel.app/ 
-- the experience is limited building and running locally due to the need for the backend key, which I could attach through canvas comments but would require additional setup. 
+If you really want to build locally: 
+    - Node.js 22.9 or newer
 
+    Terminal 1: Server 
+    - cd server
+    - [put attached .env file from canvas submission into server/ folder, might need to rename to .env]
+    - npm install (in server/ folder) 
+    - npm start (start server)
+
+    Terminal 2: Frontend
+    - npm install (in project root)
+    - npm start (in root to start frontend)
 
 3. How long, in hours, did it take you to complete this assignment?
 
